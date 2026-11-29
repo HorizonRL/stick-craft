@@ -503,3 +503,29 @@ main { flex: 1; }
 }
 .countdown-pill b { width: 38px; height: 38px; display: grid; place-content: center; border-radius: 50%; background: var(--accent); color: #1a0a00; font: 800 24px/1 var(--display); }
 .countdown-pill span { font: 600 11px/1.3 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-2); }
+
+/* ---------- encyclopedia ---------- */
+.encyclopedia { margin-top: 56px; }
+.enc-intro { max-width: 680px; margin: -4px 0 22px; font-size: 14.5px; }
+.enc-families { columns: 3 280px; column-gap: 28px; }
+.enc-family { break-inside: avoid; margin-bottom: 26px; }
+.enc-family h3 {
+  display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
+  font: 800 17px/1 var(--display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text);
+}
+.enc-family h3 span { font: 600 11px/1 var(--mono); color: var(--muted); }
+.enc-entry { border-radius: 8px; }
+.enc-entry summary {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; list-style: none;
+}
+.enc-entry summary::-webkit-details-marker { display: none; }
+.enc-entry summary:hover { background: var(--surface); }
+.enc-entry[open] summary { background: var(--surface); }
+.enc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lvl); flex: none; }
+.enc-name { font-size: 14.5px; font-weight: 600; flex: 1; }
+.enc-level { font: 600 10px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--lvl); }
+.enc-body { padding: 4px 8px 12px 26px; font-size: 13.5px; color: var(--text-2); display: grid; gap: 6px; }
+.enc-body p { margin: 0; }
+.enc-src { font: 600 11px/1.4 var(--mono); color: var(--teal); }
+.enc-src:hover { text-decoration: underline; }
+.trick-source { display: inline-block; margin-top: 18px; }

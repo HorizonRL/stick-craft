@@ -1,5 +1,6 @@
 import type { Segment } from '../sim/timeline.ts';
 import type { StartCondition } from '../sim/flight.ts';
+import type { SourceId } from './catalog.ts';
 
 export type Tag = 'freestyle' | 'cinematic' | 'race' | 'fundamentals' | 'proximity' | 'flow';
 
@@ -20,6 +21,8 @@ export interface Trick {
   prerequisites: string[];
   /** which props to place in the scene */
   scene?: 'open' | 'gate' | 'gap' | 'gap-wide' | 'tower' | 'tree' | 'building';
+  /** where the trick's definition comes from (shown on the trick page) */
+  source?: SourceId;
   /** the trick starts or ends on the ground on purpose (takeoffs, landings), so touching down is not a crash */
   usesGround?: boolean;
   /** which 2D diagram to open on (default: picked from the path shape) */
@@ -436,6 +439,7 @@ export const TRICKS: Trick[] = [
   {
     id: 'rubiks-cube',
     name: "Rubik's Cube",
+    source: 'rotorriot',
     difficulty: 8,
     tags: ['freestyle'],
     summary: 'Half flip forward, a full roll while upside down, then another half flip forward.',
@@ -615,6 +619,7 @@ export const TRICKS: Trick[] = [
   {
     id: 'matty-flip',
     name: 'Matty Flip',
+    source: 'rotorriot',
     aka: ['Outside loop', 'Mattyflip'],
     difficulty: 7,
     tags: ['freestyle', 'proximity'],
@@ -895,6 +900,7 @@ export const TRICKS: Trick[] = [
   {
     id: 'stall',
     name: 'Stall',
+    source: 'rotorriot',
     aka: ['Float', 'Drop'],
     difficulty: 3,
     tags: ['freestyle', 'cinematic'],
@@ -964,6 +970,7 @@ export const TRICKS: Trick[] = [
   {
     id: 'throwback',
     name: 'Throwback',
+    source: 'rotorriot',
     difficulty: 5,
     tags: ['freestyle'],
     summary: 'Flying forward, throw the quad back, punch so it flies backwards, then carry on forward.',
@@ -986,6 +993,7 @@ export const TRICKS: Trick[] = [
   {
     id: 'half-matty',
     name: 'Half Matty',
+    source: 'prowhooper',
     aka: ['Reverse Split-S'],
     difficulty: 5,
     tags: ['freestyle'],
@@ -1009,6 +1017,7 @@ export const TRICKS: Trick[] = [
   {
     id: 'backwards-dive',
     name: 'Backwards Dive',
+    source: 'rotorriot',
     aka: ['Nose-up dive'],
     difficulty: 6,
     tags: ['cinematic', 'freestyle', 'proximity'],
@@ -1050,6 +1059,244 @@ export const TRICKS: Trick[] = [
     tips: ['Count the skies: release on the second one coming back down.', 'Nail the single back flip first.'],
     mistakes: ['Releasing after one and a half and catching upside down'],
     prerequisites: ['back-flip', 'double-flip'],
+  },
+  {
+    id: 'juicy-flick',
+    name: 'Juicy Flick',
+    source: 'prowhooper',
+    difficulty: 4,
+    tags: ['freestyle'],
+    summary: 'Pitch forward to upside down with a throttle blip, then a quick half roll: you snap round to face back.',
+    description:
+      'Pitch forward hard with a blip of throttle and keep going until the quad is fully upside down, then throw a 180° roll. Finish the half flip before you start the roll. A little opposite yaw during the roll keeps the view centred. You end up upright, facing the way you came.',
+    start: { altitude: 6, speed: 10 },
+    scene: 'open',
+    diagram: 'side',
+    segments: [
+      { d: 0.4, thr: 0.27, title: 'Cruise', label: 'Flying forward' },
+      { d: 0.27, thr: 0.7, pitch: 1, ramp: 0.04, title: 'Flick forward', label: 'FULL pitch forward with a throttle blip, to upside down' },
+      { d: 0.27, thr: 0.15, roll: 1, yaw: -0.3, ramp: 0.04, title: 'Half roll', label: 'FULL roll 180° with a touch of opposite yaw' },
+      { d: 0.5, thr: 0.6, title: 'Catch it', label: 'Upright, facing back the way you came' },
+      { d: 0.6, thr: 0.3, title: 'Fly back', label: 'Carry on the other way' },
+    ],
+    tips: ['Finish the half flip completely before you roll.', 'The throttle blip is short: on and off.'],
+    mistakes: ['Rolling while still flipping, which ends at an angle'],
+    prerequisites: ['front-flip', 'roll'],
+  },
+  {
+    id: 'vanny-roll',
+    name: 'Vanny Roll',
+    source: 'prowhooper',
+    difficulty: 3,
+    tags: ['freestyle', 'flow'],
+    summary: 'Snap 180° on yaw, roll a full 360° while drifting backwards, then yaw 180° again.',
+    description:
+      'Flying forward, do a sharp 180° yaw so you are facing backwards while still drifting the same way. As you start moving backwards relative to the camera, throw a smooth 360° roll, then finish with another 180° yaw in the same direction to face forward again.',
+    start: { altitude: 8, speed: 9 },
+    scene: 'open',
+    segments: [
+      { d: 0.4, thr: 0.27, title: 'Cruise', label: 'Flying forward' },
+      { d: 0.27, thr: 0.27, yaw: 1, ramp: 0.04, title: 'Yaw 180°', label: 'FULL yaw: face backwards' },
+      { d: 0.537, thr: 0.15, roll: 1, ramp: 0.05, title: 'Roll 360°', label: 'FULL roll 360° while drifting, throttle low' },
+      { d: 0.27, thr: 0.3, yaw: 1, ramp: 0.04, title: 'Yaw 180°', label: 'FULL yaw the same way: face forward' },
+      { d: 0.7, thr: 0.55, title: 'Fly on', label: 'Carry on forward' },
+    ],
+    tips: ['Both yaws go the same direction: it is one full turn split in two.', 'Keep the roll smooth rather than snappy.'],
+    mistakes: ['Yawing back the way you came instead of continuing round'],
+    prerequisites: ['yaw-spin', 'roll'],
+  },
+  {
+    id: 'inverted-rewind',
+    name: 'Inverted Rewind',
+    source: 'prowhooper',
+    difficulty: 3,
+    tags: ['freestyle'],
+    summary: 'Roll halfway to upside down, then immediately roll back the way you came.',
+    description:
+      'Pop up, roll 180° to inverted, and without pausing roll straight back 180° in the opposite direction. The view flips upside down and rewinds. A great drill for snapping the stick and stopping it exactly.',
+    start: { altitude: 6 },
+    scene: 'open',
+    segments: [
+      { d: 0.5, thr: 0.25, title: 'Hover', label: 'Steady hover' },
+      { d: 0.25, thr: 0.75, ramp: 0.05, title: 'Pop up', label: 'Short punch' },
+      { d: 0.27, thr: 0.05, roll: 1, ramp: 0.04, title: 'Half roll', label: 'FULL roll right to upside down' },
+      { d: 0.27, thr: 0.05, roll: -1, ramp: 0.04, title: 'Rewind', label: 'FULL roll left straight back to upright' },
+      { d: 0.45, thr: 0.55, title: 'Catch it', label: 'Center and catch' },
+      { d: 0.6, thr: 0.25, title: 'Hover', label: 'Back to hover' },
+    ],
+    tips: ['The reversal is the whole trick: make it instant.', 'Throttle stays low while you are inverted.'],
+    mistakes: ['Pausing upside down, which turns it into an inverted hang'],
+    prerequisites: ['roll'],
+  },
+  {
+    id: 'flip-hesitation',
+    name: 'Flip with Hesitation',
+    aka: ['Segmented flip'],
+    source: 'iflight',
+    difficulty: 4,
+    tags: ['freestyle'],
+    summary: 'Flip halfway, freeze upside down for a beat, then finish the flip.',
+    description:
+      'A front flip split in two. Pitch forward 180° and stop dead upside down, hold it for a moment, then finish the second 180°. The pause shows off stick control: the quad has to stop exactly inverted.',
+    start: { altitude: 7 },
+    scene: 'open',
+    segments: [
+      { d: 0.5, thr: 0.25, title: 'Hover', label: 'Steady hover' },
+      { d: 0.3, thr: 0.8, ramp: 0.05, title: 'Pop up', label: 'Punch for height' },
+      { d: 0.27, thr: 0.05, pitch: 1, ramp: 0.04, title: 'Half flip', label: 'FULL pitch forward, stop upside down' },
+      { d: 0.3, thr: 0, title: 'Hesitate', label: 'Sticks centered: hold it inverted' },
+      { d: 0.27, thr: 0.05, pitch: 1, ramp: 0.04, title: 'Finish', label: 'FULL pitch forward to upright' },
+      { d: 0.5, thr: 0.6, title: 'Catch it', label: 'Center and catch' },
+      { d: 0.6, thr: 0.25, title: 'Hover', label: 'Back to hover' },
+    ],
+    tips: ['Practice stopping exactly at 180° before adding the pause.', 'The same idea works on roll.'],
+    mistakes: ['Drifting past 180° during the pause'],
+    prerequisites: ['front-flip', 'inverted-hang'],
+  },
+  {
+    id: 'power-roll',
+    name: 'Power Roll',
+    source: 'prowhooper',
+    difficulty: 7,
+    tags: ['freestyle'],
+    summary: 'A power loop with a full roll thrown in at the very top.',
+    description:
+      'Start a power loop through the gate. At the peak, upside down, throw a full 360° roll, then finish the loop and come back through. The roll eats time at the top, so carry more height and catch firmly.',
+    start: { altitude: 3, speed: 10 },
+    scene: 'gate',
+    gateAt: 0.55,
+    diagram: 'side',
+    segments: [
+      { d: 0.6, thr: 0.27, title: 'Punch through', label: 'Through the gate with speed' },
+      { d: 0.6, thr: 1, pitch: -0.6, title: 'Pull back + throttle', label: 'Up and over to upside down' },
+      { d: 0.537, thr: 0, roll: 1, ramp: 0.04, title: 'Roll at the top', label: 'Throttle off, FULL roll 360° while inverted' },
+      { d: 0.3, thr: 0.35, pitch: -0.8, title: 'Finish the loop', label: 'Pull back hard over the top' },
+      { d: 0.15, thr: 0.95, pitch: -1, title: 'Catch it', label: 'Punch at the bottom to stop the fall' },
+      { d: 0.7, thr: 0.3, title: 'Back through', label: 'Level out and fly back through' },
+    ],
+    tips: ['Nail a clean, tall power loop first.', 'Throttle near zero during the roll.'],
+    mistakes: ['Rolling before you reach the top', 'Not enough height left for the catch'],
+    prerequisites: ['power-loop', 'roll'],
+  },
+  {
+    id: 'cradle',
+    name: 'Cradle',
+    source: 'prowhooper',
+    difficulty: 3,
+    tags: ['freestyle', 'proximity'],
+    summary: 'Pass an object, tip back to keep it in view, and drift away backwards facing it.',
+    description:
+      'Fly past the object and pitch back so the camera swings round to keep it in view. As you start drifting backwards, pitch forward to level out and keep moving backwards until you have cleared it. It is the entry to the Trippy Spin.',
+    start: { altitude: 3, speed: 8 },
+    scene: 'tower',
+    gateAt: 0.2,
+    diagram: 'side',
+    segments: [
+      { d: 0.5, thr: 0.26, title: 'Fly past', label: 'Pass close to the object' },
+      { d: 0.22, thr: 0.4, pitch: -0.75, title: 'Pitch back', label: 'Tip back hard to keep it in view' },
+      { d: 0.6, thr: 0.55, title: 'Drift back', label: 'Hold it: momentum turns backwards' },
+      { d: 0.28, thr: 0.35, pitch: 0.6, title: 'Level out', label: 'Pitch forward to level' },
+      { d: 0.7, thr: 0.27, title: 'Back off', label: 'Keep drifting backwards, facing it' },
+    ],
+    tips: ['Watch the object, not the horizon: keep it centred.', 'Smooth throttle while tipped back.'],
+    mistakes: ['Pitching back too little, so the object leaves the frame'],
+    prerequisites: ['hard-stop'],
+  },
+  {
+    id: 'inverted-yaw-tracking',
+    name: 'Inverted Yaw Tracking',
+    source: 'prowhooper',
+    difficulty: 7,
+    tags: ['freestyle', 'proximity'],
+    summary: 'Roll upside down toward an object, yaw to keep it centred while inverted, then pitch down to upright.',
+    description:
+      'Roll 180° toward the object so you are upside down, then immediately yaw the opposite way to keep it centred in the frame as you fall past. Finish with a 180° pitch down to come back upright.',
+    start: { altitude: 10, speed: 4 },
+    scene: 'tower',
+    gateAt: 0.9,
+    diagram: 'side',
+    segments: [
+      { d: 0.4, thr: 0.26, title: 'Approach', label: 'Drifting toward the object' },
+      { d: 0.25, thr: 0.8, ramp: 0.05, title: 'Pop', label: 'Short punch' },
+      { d: 0.27, thr: 0.05, roll: 1, ramp: 0.04, title: 'Roll inverted', label: 'FULL roll 180° toward the object' },
+      { d: 0.55, thr: 0, yaw: -0.6, ramp: 0.05, title: 'Track it', label: 'Yaw the other way to keep it centred' },
+      { d: 0.27, thr: 0.2, pitch: 1, ramp: 0.04, title: 'Pitch down', label: 'FULL pitch 180° to upright' },
+      { d: 0.6, thr: 0.7, title: 'Catch it', label: 'Throttle on' },
+      { d: 0.5, thr: 0.27, title: 'Fly off', label: 'Away' },
+    ],
+    tips: ['Yaw speed should match how fast the object moves across the frame.', 'Practice the inverted yaw spin first.'],
+    mistakes: ['Yawing the same way as the roll, which spins the object out of frame'],
+    prerequisites: ['inverted-yaw-spin', 'roll'],
+  },
+  {
+    id: 'push-in',
+    name: 'Push-In',
+    aka: ['Dolly in'],
+    source: 'droneu',
+    difficulty: 1,
+    tags: ['cinematic', 'fundamentals'],
+    summary: 'Glide straight toward a subject at a steady speed and ease to a stop.',
+    description:
+      'Tilt forward gently, hold a constant, slow speed straight at the subject, and ease back to stop before it fills the frame. No accelerating, no wobble: the whole shot is about a perfectly steady glide.',
+    start: { altitude: 3 },
+    scene: 'open',
+    diagram: 'side',
+    segments: [
+      { d: 0.5, thr: 0.25, title: 'Frame it', label: 'Hover, subject centred' },
+      { d: 0.35, thr: 0.26, pitch: 0.2, ramp: 0.15, title: 'Ease forward', label: 'Gentle forward tilt' },
+      { d: 2.2, thr: 0.26, ramp: 0.15, title: 'Glide', label: 'Hold the angle: steady, slow speed' },
+      { d: 0.7, thr: 0.26, pitch: -0.2, ramp: 0.15, title: 'Ease to a stop', label: 'Tilt back just as gently' },
+      { d: 0.6, thr: 0.26, ramp: 0.15, title: 'Brake', label: 'Hold the tilt while it slows' },
+      { d: 0.35, thr: 0.25, pitch: 0.2, ramp: 0.15, title: 'Settle', label: 'Ease back to level and hold' },
+    ],
+    tips: ['Lower rates and more expo make this far easier.', 'Decide where you stop before you start.'],
+    mistakes: ['Speeding up through the shot', 'Stopping abruptly'],
+    prerequisites: ['takeoff-landing'],
+  },
+  {
+    id: 'pedestal-rise',
+    name: 'Pedestal Rise',
+    aka: ['Crane up', 'Vertical rise'],
+    source: 'droneu',
+    difficulty: 1,
+    tags: ['cinematic', 'fundamentals'],
+    summary: 'Rise straight up with the camera level, and nothing else moving.',
+    description:
+      'From a low hover, add a touch of throttle and climb straight up at a steady rate, touching nothing but throttle. Ease off to stop. Any pitch or roll shows up as drift, so it is a great throttle-only drill.',
+    start: { altitude: 1.5 },
+    scene: 'open',
+    diagram: 'side',
+    segments: [
+      { d: 0.5, thr: 0.25, title: 'Low hover', label: 'Steady, camera level' },
+      { d: 0.6, thr: 0.31, ramp: 0.25, title: 'Lift', label: 'A touch more throttle' },
+      { d: 1.8, thr: 0.26, ramp: 0.2, title: 'Rise', label: 'Just over hover: a steady climb' },
+      { d: 0.7, thr: 0.21, ramp: 0.2, title: 'Ease off', label: 'Slightly under hover to slow' },
+      { d: 0.6, thr: 0.25, ramp: 0.2, title: 'Hold', label: 'Hover at the top' },
+    ],
+    tips: ['Keep your thumb off the yaw axis while you move throttle.', 'Slow is cinematic.'],
+    mistakes: ['Drifting sideways because the left thumb also moves yaw'],
+    prerequisites: ['takeoff-landing'],
+  },
+  {
+    id: 'hover-pan',
+    name: 'Hover Pan',
+    aka: ['Aerial pan'],
+    source: 'droneu',
+    difficulty: 1,
+    tags: ['cinematic', 'fundamentals'],
+    summary: 'Hold a hover and turn the camera slowly across the scene with a tiny, steady yaw.',
+    description:
+      'Hover in one spot and feed in a very small, constant yaw so only the view turns. The slower and steadier, the better it looks. A 90° pan over several seconds is plenty.',
+    start: { altitude: 4 },
+    scene: 'open',
+    segments: [
+      { d: 0.5, thr: 0.25, title: 'Hover', label: 'Steady hover' },
+      { d: 5.4, thr: 0.25, yaw: 0.08, ramp: 0.4, title: 'Pan', label: 'A tiny, constant yaw: 90° in about 5 s' },
+      { d: 0.8, thr: 0.25, ramp: 0.4, title: 'Hold', label: 'Ease off and hold the new view' },
+    ],
+    tips: ['Start and stop the yaw gradually.', 'Expo on yaw helps a lot near center stick.'],
+    mistakes: ['Jerky yaw starts and stops'],
+    prerequisites: ['hover-turn'],
   },
 ];
 

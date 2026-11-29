@@ -13,6 +13,7 @@ import { Difficulty } from '../components/Difficulty.tsx';
 import { getRC, useRC, useRCConnected } from '../input/rc.ts';
 import { useSettings, type StickMode } from '../state/settings.ts';
 import { ErrorBoundary, hasWebGL } from '../components/ErrorBoundary.tsx';
+import { SOURCES } from '../data/catalog.ts';
 import {
   gradeOf,
   isOnTarget,
@@ -597,6 +598,11 @@ export function TrickPage() {
               ))}
               {!prereqs.length && !unlocks.length && <span className="muted small">Standalone trick.</span>}
             </div>
+            {trick.source && (
+              <a className="enc-src trick-source" href={SOURCES[trick.source].url} target="_blank" rel="noreferrer">
+                Definition: {SOURCES[trick.source].name} ↗
+              </a>
+            )}
           </div>
         </div>
         <details className="graph-details" open={!!traceView.length || undefined}>
