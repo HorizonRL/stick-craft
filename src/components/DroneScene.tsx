@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import type { Line2, LineSegments2, LineSegmentsGeometry } from 'three-stdlib';
 import type { Quat, Sample, Vec3 } from '../sim/flight.ts';
 import type { Trick } from '../data/tricks.ts';
-import { sceneLayout } from '../sim/sceneLayout.ts';
+import { sceneLayout, type SceneProp } from '../sim/sceneLayout.ts';
+import { FisheyePass, FPV_RENDER_FOV, HAZE, Ridge, Scatter, Sky, SUN_DIR } from './world.tsx';
+import { FpvOsd } from './FpvOsd.tsx';
 
 export type CamMode = 'chase' | 'orbit' | 'fpv';
 
@@ -13,6 +15,9 @@ export interface Pose {
   pos: Vec3;
   q: Quat;
   throttle: number;
+  /** velocity (m/s) and trick time (s), for the OSD */
+  vel?: Vec3;
+  t?: number;
 }
 
 export interface SceneFrame {
@@ -29,16 +34,18 @@ interface Props {
 }
 
 const DRONE_SCALE = 4;
-const FPV_UPTILT = (25 * Math.PI) / 180;
+const FPV_UPTILT = (28 * Math.PI) / 180;
 
 function DroneModel({
   poseOf,
   ghost,
   color,
+  hidden,
 }: {
   poseOf: () => Pose | null;
   ghost?: boolean;
   color: string;
+  hidden?: boolean;
 }) {
   const group = useRef<THREE.Group>(null);
   const props = useRef<THREE.Mesh[]>([]);
@@ -46,8 +53,8 @@ function DroneModel({
     const p = poseOf();
     const g = group.current;
     if (!g) return;
-    g.visible = !!p;
-    if (!p) return;
+    g.visible = !!p && !hidden;
+    if (!p || hidden) return;
     g.position.set(p.pos[0], p.pos[1], p.pos[2]);
     g.quaternion.set(p.q[0], p.q[1], p.q[2], p.q[3]);
     const spin = (20 + p.throttle * 120) * dt;
@@ -123,6 +130,8 @@ function CameraRig({ mode, poseOf, center }: { mode: CamMode; poseOf: () => Pose
       look: new THREE.Vector3(),
       q: new THREE.Quaternion(),
       tilt: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), FPV_UPTILT),
+      shake: new THREE.Euler(),
+      jitter: new THREE.Quaternion(),
       first: true,
     }),
     [],
@@ -137,16 +146,25 @@ function CameraRig({ mode, poseOf, center }: { mode: CamMode; poseOf: () => Pose
     }
     if (mode === 'fpv') {
       cam.position.set(p.pos[0], p.pos[1], p.pos[2]);
-      tmp.q.set(p.q[0], p.q[1], p.q[2], p.q[3]).multiply(tmp.tilt);
+      // a little high-frequency frame buzz that grows with throttle, like a real camera on soft mounts
+      const t = performance.now() / 1000;
+      const a = 0.0012 + p.throttle * 0.004;
+      tmp.shake.set(Math.sin(t * 71) * a + Math.sin(t * 113) * a * 0.5, Math.sin(t * 89) * a * 0.6, Math.sin(t * 97) * a * 0.8);
+      tmp.q
+        .set(p.q[0], p.q[1], p.q[2], p.q[3])
+        .multiply(tmp.tilt)
+        .multiply(tmp.jitter.setFromEuler(tmp.shake));
       cam.quaternion.copy(tmp.q);
-      if (cam.fov !== 110) {
-        cam.fov = 110;
+      if (cam.fov !== FPV_RENDER_FOV || cam.near !== 0.05) {
+        cam.fov = FPV_RENDER_FOV;
+        cam.near = 0.05;
         cam.updateProjectionMatrix();
       }
       return;
     }
     if (cam.fov !== 55) {
       cam.fov = 55;
+      cam.near = 0.1;
       cam.updateProjectionMatrix();
     }
     if (mode === 'chase') {
@@ -168,9 +186,8 @@ function CameraRig({ mode, poseOf, center }: { mode: CamMode; poseOf: () => Pose
   return mode === 'orbit' ? <OrbitControls target={center} makeDefault /> : null;
 }
 
-function Props3D({ scene, samples, gateAt }: { scene: Trick['scene']; samples: Sample[]; gateAt?: number | [number, number] }) {
-  const props = useMemo(() => sceneLayout(scene, samples, gateAt), [scene, samples, gateAt]);
-  const wall = <meshStandardMaterial color="#1d3a44" roughness={0.9} />;
+function Props3D({ props }: { props: SceneProp[] }) {
+  const wall = <meshStandardMaterial color="#2a4650" roughness={0.9} />;
   return (
     <group>
       {props.map((p, i) => {
@@ -249,10 +266,25 @@ function Ground() {
     const c = document.createElement('canvas');
     c.width = c.height = size;
     const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#0a1d24';
+    ctx.fillStyle = '#10272a';
     ctx.fillRect(0, 0, size, size);
+    // soft patches of lighter and darker grass so the ground has texture at speed
+    let seed = 3;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let i = 0; i < 260; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 6 + rand() * 40;
+      ctx.fillStyle = rand() < 0.5 ? 'rgba(40, 80, 66, 0.16)' : 'rgba(4, 14, 16, 0.2)';
+      for (const ox of [-size, 0, size])
+        for (const oy of [-size, 0, size]) {
+          ctx.beginPath();
+          ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+    }
     const cells = 5; // texture tile = 10 m, minor cell = 2 m
-    ctx.strokeStyle = '#123540';
+    ctx.strokeStyle = 'rgba(46, 230, 208, 0.07)';
     ctx.lineWidth = 3;
     for (let i = 1; i < cells; i++) {
       const p = (i * size) / cells;
@@ -263,12 +295,12 @@ function Ground() {
       ctx.lineTo(size, p);
       ctx.stroke();
     }
-    ctx.strokeStyle = '#1b5260';
+    ctx.strokeStyle = 'rgba(46, 230, 208, 0.16)';
     ctx.lineWidth = 6;
     ctx.strokeRect(0, 0, size, size);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(100, 100);
+    t.repeat.set(160, 160);
     t.anisotropy = gl.capabilities.getMaxAnisotropy();
     t.colorSpace = THREE.SRGBColorSpace;
     t.generateMipmaps = true;
@@ -278,7 +310,7 @@ function Ground() {
   useEffect(() => () => texture.dispose(), [texture]);
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[1000, 1000]} />
+      <planeGeometry args={[1600, 1600]} />
       <meshBasicMaterial map={texture} />
     </mesh>
   );
@@ -300,23 +332,29 @@ export function DroneScene({ samples, progress, frame, camMode, scene, gateAt }:
     const b = new THREE.Box3().setFromPoints(path);
     return b.getCenter(new THREE.Vector3());
   }, [path]);
+  const props = useMemo(() => sceneLayout(scene, samples, gateAt), [scene, samples, gateAt]);
+  const fpv = camMode === 'fpv';
+  const sun = useMemo(() => SUN_DIR.clone().multiplyScalar(200), []);
 
   return (
-    <Canvas camera={{ fov: 55, near: 0.1, far: 1000, position: [20, 12, 20] }} dpr={[1, 2]}>
-      <color attach="background" args={['#06141a']} />
-      <fog attach="fog" args={['#06141a', 70, 260]} />
-      <hemisphereLight args={['#d8fff8', '#10303a', 1.2]} />
-      <directionalLight position={[30, 50, 20]} intensity={1.4} />
-      <Ground />
-      <Props3D scene={scene} samples={samples} gateAt={gateAt} />
-      <Line points={path} color="#ff7a1a" lineWidth={1.5} transparent opacity={0.22} />
-      <FlownTrail path={path} progress={progress} />
-      <DroneModel poseOf={() => frame.current.ideal} color="#ff7a1a" />
-      <CameraRig
-        mode={camMode}
-        center={center}
-        poseOf={() => frame.current.ideal}
-      />
-    </Canvas>
+    <div className="scene-wrap">
+      <Canvas camera={{ fov: 55, near: 0.1, far: 1200, position: [20, 12, 20] }} dpr={[1, 2]}>
+        <color attach="background" args={[HAZE]} />
+        <fog attach="fog" args={[HAZE, 90, 520]} />
+        <hemisphereLight args={['#cfe9ee', '#1b2f2c', 1.05]} />
+        <directionalLight position={sun} intensity={1.7} color="#ffd9b0" />
+        <Sky />
+        <Ridge />
+        <Ground />
+        <Scatter samples={samples} props={props} />
+        <Props3D props={props} />
+        {!fpv && <Line points={path} color="#ff7a1a" lineWidth={1.5} transparent opacity={0.22} />}
+        {!fpv && <FlownTrail path={path} progress={progress} />}
+        <DroneModel poseOf={() => frame.current.ideal} color="#ff7a1a" hidden={fpv} />
+        <CameraRig mode={camMode} center={center} poseOf={() => frame.current.ideal} />
+        {fpv && <FisheyePass />}
+      </Canvas>
+      {fpv && <FpvOsd frame={frame} />}
+    </div>
   );
 }

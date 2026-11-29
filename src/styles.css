@@ -287,6 +287,39 @@ main { flex: 1; }
 
 .player-view { position: relative; flex: 1; min-height: 0; }
 .player-view > .schematic, .player-view > div:first-child { position: absolute; inset: 0; }
+/* FPV goggle OSD */
+.scene-wrap { position: absolute; inset: 0; }
+.scene-wrap::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(6, 19, 24, 0.78), rgba(6, 19, 24, 0.35) 22%, transparent 42%);
+}
+.osd {
+  position: absolute; inset: 0; pointer-events: none; color: #f4fbfa;
+  font: 600 15px/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+  text-shadow: 0 0 2px #000, 0 0 4px #000, 1px 1px 0 #000;
+}
+.osd em { font-style: normal; font-size: 0.72em; opacity: 0.8; }
+.osd-tr { position: absolute; top: 22px; right: 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.osd-rec i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff3b3b; margin-right: 2px; box-shadow: 0 0 4px #000; animation: recBlink 1s steps(2, start) infinite; }
+@keyframes recBlink { to { visibility: hidden; } }
+.osd-cross { position: absolute; left: 50%; top: 50%; width: 56px; height: 28px; transform: translate(-50%, -50%); overflow: visible; }
+.osd-cross path { stroke: #f4fbfa; stroke-width: 1.6; fill: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.osd-cross circle { fill: #f4fbfa; }
+.osd-bl, .osd-br, .osd-bc { position: absolute; bottom: 22px; display: flex; align-items: baseline; gap: 6px; font-size: 22px; }
+.osd-bl { left: 26px; }
+.osd-br { right: 26px; }
+.osd-bc { left: 50%; transform: translateX(-50%); font-size: 15px; flex-wrap: wrap; justify-content: center; width: 120px; }
+.osd-bar { flex-basis: 100%; height: 4px; background: rgba(0, 0, 0, 0.45); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.osd-bar div { height: 100%; background: #f4fbfa; transform-origin: left; }
+@media (max-width: 640px) {
+  .osd { font-size: 12px; }
+  .osd-bl, .osd-br { font-size: 17px; bottom: 14px; }
+  .osd-bc { bottom: 14px; font-size: 12px; width: 90px; }
+  .osd-tr { top: auto; bottom: 52px; right: 14px; }
+  .osd-bl { left: 14px; }
+  .osd-br { right: 14px; }
+}
+
 .step-overlay { position: absolute; top: 24px; left: 28px; right: 28px; pointer-events: none; animation: titleIn 0.25s ease-out; }
 @keyframes titleIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .step-count { font: 600 13px/1 var(--mono); color: var(--accent); letter-spacing: 0.1em; }

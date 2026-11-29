@@ -41,7 +41,8 @@ function poseAt(samples: Sample[], t: number): Pose {
   const sgn = dot < 0 ? -1 : 1;
   const q = [0, 1, 2, 3].map((j) => a.q[j] + (b.q[j] * sgn - a.q[j]) * k) as Quat;
   const l = Math.hypot(...q);
-  return { pos, q: q.map((x) => x / l) as Quat, throttle: a.sticks.throttle };
+  const vel = [0, 1, 2].map((j) => a.vel[j] + (b.vel[j] - a.vel[j]) * k) as Vec3;
+  return { pos, q: q.map((x) => x / l) as Quat, throttle: a.sticks.throttle, vel, t };
 }
 
 type Mode = 'watch' | 'practice';
@@ -426,7 +427,7 @@ export function TrickPage() {
           {showSticks ? (
             practicing && phase === 'running' && <OnTargetPill target={target} mode={settings.mode} />
           ) : (
-            <div className="view-stats">
+            viewMode !== 'fpv' && <div className="view-stats">
               {kmh.toFixed(0)} km/h · {cur.pos[1].toFixed(1)} m
             </div>
           )}
