@@ -1,5 +1,8 @@
 import type { Sticks } from '../sim/flight.ts';
 import type { StickMode } from '../state/settings.ts';
+import { gimbalXY, type XY } from '../practice/gimbal.ts';
+
+export { gimbalXY };
 
 interface Props {
   target?: Sticks | null;
@@ -10,15 +13,6 @@ interface Props {
   readout?: boolean;
   /** hide axis captions under each stick */
   bare?: boolean;
-}
-
-type XY = [number, number];
-
-/** Map sticks to the two gimbals' (x, y) in -1..1, y up. */
-export function gimbalXY(s: Sticks, mode: StickMode): { left: XY; right: XY } {
-  const thrY = s.throttle * 2 - 1;
-  if (mode === 2) return { left: [s.yaw, thrY], right: [s.roll, s.pitch] };
-  return { left: [s.yaw, s.pitch], right: [s.roll, thrY] };
 }
 
 function Gimbal({ target, live, size, caption }: { target?: XY; live?: XY; size: number; caption?: string }) {

@@ -2,29 +2,32 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { TRICKS, tierOf, trickById } from '../data/tricks.ts';
 import { fly } from '../sim/fly.ts';
-import {
-  SIM_HZ,
-  initialState,
-  step,
-  type DroneState,
-  type Quat,
-  type Sample,
-  type Sticks,
-  type Vec3,
-} from '../sim/flight.ts';
+import { SIM_HZ, type Quat, type Sample, type Sticks, type Vec3 } from '../sim/flight.ts';
 import { stickCallout } from '../sim/sceneLayout.ts';
 import { DroneScene, type Pose, type SceneFrame } from '../components/DroneScene.tsx';
 import { Schematic, autoView, type SchematicView } from '../components/Schematic.tsx';
 import { Gimbals } from '../components/Gimbals.tsx';
-import { ChannelGraph, type TracePoint } from '../components/ChannelGraph.tsx';
+import { StickTrainer } from '../components/StickTrainer.tsx';
+import { ChannelGraph } from '../components/ChannelGraph.tsx';
 import { Difficulty } from '../components/Difficulty.tsx';
 import { getRC, useRC, useRCConnected } from '../input/rc.ts';
-import { useSettings } from '../state/settings.ts';
+import { useSettings, type StickMode } from '../state/settings.ts';
 import { ErrorBoundary, hasWebGL } from '../components/ErrorBoundary.tsx';
+import {
+  gradeOf,
+  isOnTarget,
+  scoreRun,
+  timingText,
+  type Grade,
+  type RunResult,
+  type TracePoint,
+} from '../practice/scoring.ts';
 
 const webgl = typeof document !== 'undefined' && hasWebGL();
 const SAMPLE_EVERY = 4;
 const SAMPLES_PER_SEC = SIM_HZ / SAMPLE_EVERY;
+/** seconds of lead-in before a single-step drill starts scoring */
+const LEAD_IN = 0.8;
 
 function poseAt(samples: Sample[], t: number): Pose {
   const f = Math.max(0, Math.min(samples.length - 1, t * SAMPLES_PER_SEC || 0));
@@ -41,46 +44,35 @@ function poseAt(samples: Sample[], t: number): Pose {
 }
 
 type Mode = 'watch' | 'practice';
-type Phase = 'idle' | 'countdown' | 'running' | 'done';
-type ViewMode = 'diagram' | '3d' | 'fpv';
+type Phase = 'countdown' | 'running' | 'done';
+type ViewMode = 'diagram' | 'sticks' | '3d' | 'fpv';
 
-interface Score {
-  overall: number;
-  channels: Record<keyof Sticks, number>;
-  pathError: number;
+/** What is being practiced: the whole trick, or one step (with a short lead-in). */
+interface Drill {
+  step: number | null;
+  from: number; // playback starts here
+  scoreFrom: number; // scoring starts here
+  to: number;
 }
 
-function scoreRun(trace: TracePoint[], target: (t: number) => Sticks, livePath: Vec3[], samples: Sample[]): Score {
-  const sums = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
-  trace.forEach((p) => {
-    const s = target(p.t);
-    sums.throttle += Math.abs(p.sticks.throttle - s.throttle);
-    sums.yaw += Math.abs(p.sticks.yaw - s.yaw) / 2;
-    sums.pitch += Math.abs(p.sticks.pitch - s.pitch) / 2;
-    sums.roll += Math.abs(p.sticks.roll - s.roll) / 2;
-  });
-  const n = Math.max(1, trace.length);
-  const pct = (e: number) => Math.max(0, 100 * (1 - (e / n) * 2.5));
-  const channels = { throttle: pct(sums.throttle), yaw: pct(sums.yaw), pitch: pct(sums.pitch), roll: pct(sums.roll) };
-  let pe = 0;
-  trace.forEach((p, i) => {
-    const ideal = poseAt(samples, p.t).pos;
-    const lp = livePath[Math.min(i, livePath.length - 1)];
-    pe += Math.hypot(ideal[0] - lp[0], ideal[1] - lp[1], ideal[2] - lp[2]);
-  });
-  return {
-    overall: (channels.throttle + channels.yaw + channels.pitch + channels.roll) / 4,
-    channels,
-    pathError: pe / n,
-  };
-}
-
-function StageSticks({ target, mode }: { target: Sticks; mode: 1 | 2 }) {
+function DockSticks({ target, mode }: { target: Sticks; mode: StickMode }) {
   const rc = useRC();
   return <Gimbals target={target} live={rc.connected ? rc.sticks : null} mode={mode} size={92} readout bare />;
 }
 
-/** Tracks an element's content size so the 2D diagram can fill it exactly. */
+function LiveTrainer(props: Omit<Parameters<typeof StickTrainer>[0], 'live'>) {
+  const rc = useRC();
+  return <StickTrainer {...props} live={rc.connected ? rc.sticks : null} />;
+}
+
+function OnTargetPill({ target, mode }: { target: Sticks; mode: StickMode }) {
+  const rc = useRC();
+  if (!rc.connected) return null;
+  const on = isOnTarget(rc.sticks, target, mode);
+  return <div className={`on-pill ${on ? 'on' : ''}`}>{on ? 'On it' : 'Off target'}</div>;
+}
+
+/** Tracks an element's content size so the views can fill it exactly. */
 function useElementSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -103,6 +95,7 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 /** the one-line explanation, unless it just repeats the title */
 const subOf = (s: { title?: string; label?: string }) =>
   s.title && s.label && s.label.toLowerCase() !== s.title.toLowerCase() ? s.label : undefined;
+const GRADE_TEXT: Record<Grade, string> = { perfect: 'Perfect', good: 'Good', miss: 'Miss' };
 
 export function TrickPage() {
   const { id = '' } = useParams();
@@ -116,20 +109,21 @@ export function TrickPage() {
   const defaultDiagram = useMemo(() => trick?.diagram ?? autoView(samples), [trick, samples]);
 
   const [mode, setMode] = useState<Mode>('watch');
-  const [phase, setPhase] = useState<Phase>('idle');
+  const [phase, setPhase] = useState<Phase>('countdown');
   const [countdown, setCountdown] = useState(0);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(0.5);
-  const loop = true;
   const [viewMode, setViewMode] = useState<ViewMode>('diagram');
   const [diagram, setDiagram] = useState<SchematicView>(defaultDiagram);
-  const [liveTrace, setLiveTrace] = useState<TracePoint[]>([]);
-  const [livePath, setLivePath] = useState<Vec3[]>([]);
-  const [score, setScore] = useState<Score | null>(null);
+  const [drill, setDrill] = useState<Drill | null>(null);
+  const [liveGrades, setLiveGrades] = useState<Record<number, Grade>>({});
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [traceView, setTraceView] = useState<TracePoint[]>([]);
 
-  const frame = useRef<SceneFrame>({ ideal: { pos: [0, 2, 0], q: [0, 0, 0, 1], throttle: 0 }, live: null });
-  const liveSim = useRef<{ s: DroneState; trace: TracePoint[]; path: Vec3[] } | null>(null);
+  const frame = useRef<SceneFrame>({ ideal: { pos: [0, 2, 0], q: [0, 0, 0, 1], throttle: 0 } });
+  const trace = useRef<TracePoint[]>([]);
+  const lastSeg = useRef(-1);
   const timeRef = useRef(0);
   const cdRef = useRef(0);
   const [viewRef, viewSize] = useElementSize<HTMLDivElement>();
@@ -139,13 +133,12 @@ export function TrickPage() {
     timeRef.current = 0;
     setPlaying(true);
     setMode('watch');
-    setPhase('idle');
-    setScore(null);
-    setLiveTrace([]);
-    setLivePath([]);
+    setDrill(null);
+    setResult(null);
+    setLiveGrades({});
+    setTraceView([]);
     setDiagram(defaultDiagram);
-    liveSim.current = null;
-    frame.current.live = null;
+    setViewMode('diagram');
     window.scrollTo(0, 0);
   }, [id, defaultDiagram]);
 
@@ -163,38 +156,35 @@ export function TrickPage() {
       if (mode === 'watch') {
         if (playing) {
           t += dt;
-          if (t >= timeline.duration) {
-            if (loop) t = 0;
-            else {
-              t = timeline.duration;
-              setPlaying(false);
-            }
-          }
+          if (t >= timeline.duration) t = 0;
         }
-      } else if (phase === 'countdown') {
-        t = 0;
+      } else if (drill && phase === 'countdown') {
+        t = drill.from;
         cdRef.current -= realDt;
         setCountdown(Math.ceil(cdRef.current));
-        if (cdRef.current <= 0) {
-          const s0 = initialState(trick.start);
-          liveSim.current = { s: s0, trace: [], path: [s0.pos] };
-          setPhase('running');
-        }
-      } else if (phase === 'running' && liveSim.current) {
-        const sticks = getRC().sticks;
-        const n = Math.max(1, Math.round(dt * SIM_HZ));
-        for (let i = 0; i < n; i++) liveSim.current.s = step(liveSim.current.s, sticks, dt / n);
+        if (cdRef.current <= 0) setPhase('running');
+      } else if (drill && phase === 'running') {
         t += dt;
-        liveSim.current.trace.push({ t: Math.min(t, timeline.duration), sticks: { ...sticks } });
-        liveSim.current.path.push(liveSim.current.s.pos);
-        frame.current.live = { pos: liveSim.current.s.pos, q: liveSim.current.s.q, throttle: sticks.throttle };
-        if (t >= timeline.duration) {
-          t = timeline.duration;
-          setScore(scoreRun(liveSim.current.trace, timeline.sticksAt, liveSim.current.path, samples));
+        const sticks = getRC().sticks;
+        trace.current.push({ t: Math.min(t, drill.to), sticks: { ...sticks } });
+        // grade each step as soon as it finishes
+        const si = timeline.segmentAt(Math.min(t, timeline.duration - 1e-6));
+        const finished = t >= drill.to ? si : lastSeg.current !== si ? lastSeg.current : -1;
+        if (finished >= 0) {
+          const s = timeline.segments[finished];
+          const pts = trace.current.filter((p) => p.t >= Math.max(s.t0, drill.scoreFrom) && p.t < s.t0 + s.d);
+          if (pts.length > 3) {
+            const frac = pts.filter((p) => isOnTarget(p.sticks, timeline.sticksAt(p.t), settings.mode)).length / pts.length;
+            setLiveGrades((g) => ({ ...g, [finished]: gradeOf(frac) }));
+          }
+        }
+        lastSeg.current = si;
+        if (t >= drill.to) {
+          t = drill.to;
+          setResult(scoreRun(trace.current, timeline.sticksAt, timeline.segments, drill.scoreFrom, drill.to, settings.mode));
+          setTraceView([...trace.current]);
           setPhase('done');
         }
-        setLiveTrace([...liveSim.current.trace]);
-        setLivePath([...liveSim.current.path]);
       }
 
       timeRef.current = t;
@@ -204,7 +194,7 @@ export function TrickPage() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [trick, timeline, samples, mode, phase, playing, speed, loop]);
+  }, [trick, timeline, samples, mode, phase, playing, speed, drill, settings.mode]);
 
   // keyboard: Space = play/pause, ←/→ = previous/next step
   useEffect(() => {
@@ -253,24 +243,36 @@ export function TrickPage() {
     setTime(t);
   };
 
-  const startPractice = () => {
+  const startDrill = (step: number | null) => {
+    const segs = timeline.segments;
+    const d: Drill =
+      step === null
+        ? { step: null, from: 0, scoreFrom: 0, to: timeline.duration }
+        : {
+            step,
+            from: Math.max(0, segs[step].t0 - LEAD_IN),
+            scoreFrom: segs[step].t0,
+            to: segs[step].t0 + segs[step].d,
+          };
+    trace.current = [];
+    lastSeg.current = -1;
+    setDrill(d);
+    setLiveGrades({});
+    setResult(null);
+    setTraceView([]);
     setMode('practice');
-    setScore(null);
-    setLiveTrace([]);
-    setLivePath([]);
-    frame.current.live = { ...frame.current.ideal };
     cdRef.current = 3;
     setCountdown(3);
     setPhase('countdown');
+    timeRef.current = d.from;
+    setTime(d.from);
   };
 
-  const backToWatch = () => {
+  const stopPractice = () => {
     setMode('watch');
-    setPhase('idle');
-    frame.current.live = null;
-    liveSim.current = null;
-    setLivePath([]);
-    setLiveTrace([]);
+    setDrill(null);
+    setResult(null);
+    setLiveGrades({});
     setPlaying(true);
   };
 
@@ -280,18 +282,20 @@ export function TrickPage() {
   const target = timeline.sticksAt(time);
   const tier = tierOf(trick.difficulty);
   const idx = Math.max(0, Math.min(samples.length - 1, Math.floor(time * SAMPLES_PER_SEC) || 0));
-  const practicing = mode === 'practice';
-  const cur = practicing && liveSim.current ? liveSim.current.s : samples[idx];
+  const cur = samples[idx];
   const kmh = Math.hypot(...cur.vel) * 3.6;
   const learned = settings.learned.includes(trick.id);
   const prereqs = trick.prerequisites.map(trickById).filter((t): t is NonNullable<typeof t> => !!t);
   const unlocks = TRICKS.filter((t) => t.prerequisites.includes(trick.id));
   const sub = subOf(seg);
+  const practicing = mode === 'practice';
+  const showSticks = practicing || viewMode === 'sticks';
+  const weakest = result?.steps.length ? [...result.steps].sort((a, b) => a.onTarget - b.onTarget)[0] : null;
 
   return (
     <div className="trick-page" style={{ ['--tier' as string]: tier.color }}>
       {/* ================= player ================= */}
-      <section className="player">
+      <section className={`player ${practicing ? 'practicing' : ''}`}>
         <div className="player-top">
           <Link to="/" className="icon-btn" aria-label="All tricks">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -301,20 +305,29 @@ export function TrickPage() {
           <h1 className="player-name">{trick.name}</h1>
           <Difficulty value={trick.difficulty} showLabel={false} />
           <div className="player-top-right">
-            <div className="seg-group" role="tablist" aria-label="View">
-              <button className={viewMode === 'diagram' && diagram === 'side' ? 'on' : ''} onClick={() => (setViewMode('diagram'), setDiagram('side'))}>
-                Side
-              </button>
-              <button className={viewMode === 'diagram' && diagram === 'top' ? 'on' : ''} onClick={() => (setViewMode('diagram'), setDiagram('top'))}>
-                Top
-              </button>
-              <button className={viewMode === '3d' ? 'on' : ''} onClick={() => setViewMode('3d')}>
-                3D
-              </button>
-              <button className={viewMode === 'fpv' ? 'on' : ''} onClick={() => setViewMode('fpv')}>
-                FPV
-              </button>
-            </div>
+            {practicing ? (
+              <span className="practice-tag">
+                {drill?.step === null ? 'Practice · whole trick' : `Practice · step ${pad2((drill?.step ?? 0) + 1)}`}
+              </span>
+            ) : (
+              <div className="seg-group" role="tablist" aria-label="View">
+                <button className={viewMode === 'sticks' ? 'on' : ''} onClick={() => setViewMode('sticks')}>
+                  Sticks
+                </button>
+                <button className={viewMode === 'diagram' && diagram === 'side' ? 'on' : ''} onClick={() => (setViewMode('diagram'), setDiagram('side'))}>
+                  Side
+                </button>
+                <button className={viewMode === 'diagram' && diagram === 'top' ? 'on' : ''} onClick={() => (setViewMode('diagram'), setDiagram('top'))}>
+                  Top
+                </button>
+                <button className={viewMode === '3d' ? 'on' : ''} onClick={() => setViewMode('3d')}>
+                  3D
+                </button>
+                <button className={viewMode === 'fpv' ? 'on' : ''} onClick={() => setViewMode('fpv')}>
+                  FPV
+                </button>
+              </div>
+            )}
             <button
               className={`icon-btn ${learned ? 'on' : ''}`}
               onClick={() => settings.toggleLearned(trick.id)}
@@ -329,7 +342,19 @@ export function TrickPage() {
         </div>
 
         <div className="player-view" ref={viewRef}>
-          {viewMode === 'diagram' ? (
+          {showSticks ? (
+            viewSize.w > 0 && (
+              <LiveTrainer
+                sticksAt={timeline.sticksAt}
+                time={time}
+                duration={timeline.duration}
+                mode={settings.mode}
+                width={viewSize.w}
+                height={viewSize.h}
+                insetTop={viewSize.w < 640 ? 118 : 150}
+              />
+            )
+          ) : viewMode === 'diagram' ? (
             viewSize.w > 0 && (
               <Schematic
                 samples={samples}
@@ -338,8 +363,6 @@ export function TrickPage() {
                 view={diagram}
                 progress={idx}
                 pose={idealPose}
-                livePose={practicing ? frame.current.live : null}
-                livePath={practicing ? livePath : undefined}
                 callout={stickCallout(target)}
                 width={viewSize.w}
                 height={viewSize.h}
@@ -362,17 +385,32 @@ export function TrickPage() {
               <DroneScene
                 samples={samples}
                 progress={idx}
-                livePath={practicing ? livePath : undefined}
                 frame={frame}
                 camMode={viewMode === 'fpv' ? 'fpv' : 'chase'}
                 scene={trick.scene}
                 gateAt={trick.gateAt}
-                ghostIdeal={practicing}
               />
             </ErrorBoundary>
           ) : (
             <div className="scene-fallback">
               <b>WebGL is turned off in this browser.</b>
+            </div>
+          )}
+
+          {/* small flight diagram while the big sticks take the stage */}
+          {showSticks && viewSize.w >= 720 && (
+            <div className="mini-diagram">
+              <Schematic
+                samples={samples}
+                scene={trick.scene}
+                gateAt={trick.gateAt}
+                view={diagram}
+                progress={idx}
+                pose={idealPose}
+                width={220}
+                height={130}
+                thumb
+              />
             </div>
           )}
 
@@ -384,36 +422,61 @@ export function TrickPage() {
             <h2>{seg.title ?? seg.label}</h2>
             {sub && <p>{sub}</p>}
           </div>
-          <div className="view-stats">
-            {kmh.toFixed(0)} km/h · {cur.pos[1].toFixed(1)} m
-          </div>
-
-          {practicing && phase === 'countdown' && (
-            <div className="overlay">
-              <div className="countdown-num">{countdown}</div>
-              <div className="muted">Match the orange dots</div>
+          {showSticks ? (
+            practicing && phase === 'running' && <OnTargetPill target={target} mode={settings.mode} />
+          ) : (
+            <div className="view-stats">
+              {kmh.toFixed(0)} km/h · {cur.pos[1].toFixed(1)} m
             </div>
           )}
-          {practicing && phase === 'done' && score && (
+
+          {practicing && phase === 'countdown' && (
+            <div className="countdown-pill">
+              <b>{countdown}</b>
+              <span>{rc.connected ? 'Sticks on the orange dots' : 'No radio: watch only'}</span>
+            </div>
+          )}
+          {practicing && phase === 'done' && result && (
             <div className="overlay">
-              <div className="score-card">
-                <div className="score-big">{score.overall.toFixed(0)}%</div>
-                <div className="score-rows">
-                  {(['throttle', 'yaw', 'pitch', 'roll'] as const).map((c) => (
-                    <div key={c}>
-                      <span>{c}</span>
-                      <div className="score-bar">
-                        <i style={{ width: `${score.channels[c]}%` }} />
-                      </div>
-                      <b>{score.channels[c].toFixed(0)}</b>
-                    </div>
-                  ))}
+              <div className="result-card">
+                <div className="result-top">
+                  <div>
+                    <div className="result-big">{Math.round(result.onTarget * 100)}%</div>
+                    <div className="muted small">of the time on target</div>
+                  </div>
+                  <div className={`timing ${Math.abs(result.lagMs) <= 40 ? 'ok' : ''}`}>
+                    {/* timing is only meaningful when you were mostly following the sticks */}
+                    <b>{result.onTarget >= 0.5 ? timingText(result.lagMs) : '—'}</b>
+                    <span className="muted small">{result.onTarget >= 0.5 ? 'your timing' : 'follow closer to measure timing'}</span>
+                  </div>
                 </div>
+                <ol className="result-steps">
+                  {result.steps.map((r) => (
+                    <li key={r.index}>
+                      <span className="rs-num">{pad2(r.index + 1)}</span>
+                      <span className="rs-title">{timeline.segments[r.index].title}</span>
+                      <span className={`grade ${r.grade}`}>{GRADE_TEXT[r.grade]}</span>
+                      <button className="rs-drill" onClick={() => startDrill(r.index)} title="Drill this step">
+                        Drill
+                      </button>
+                    </li>
+                  ))}
+                </ol>
                 <div className="row center">
-                  <button className="btn btn-primary" onClick={startPractice}>
+                  <button className="btn btn-primary" onClick={() => startDrill(drill?.step ?? null)}>
                     Again
                   </button>
-                  <button className="btn" onClick={backToWatch}>
+                  {weakest && weakest.grade !== 'perfect' && drill?.step === null && (
+                    <button className="btn" onClick={() => startDrill(weakest.index)}>
+                      Drill weakest step
+                    </button>
+                  )}
+                  {drill?.step !== null && (
+                    <button className="btn" onClick={() => startDrill(null)}>
+                      Whole trick
+                    </button>
+                  )}
+                  <button className="btn" onClick={stopPractice}>
                     Done
                   </button>
                 </div>
@@ -438,15 +501,17 @@ export function TrickPage() {
                 )}
               </button>
             ) : (
-              <span className="rec-dot" aria-label="Recording" />
+              <span className="rec-dot" aria-label="Practicing" />
             )}
             <div className="timeline">
               {timeline.segments.map((s, i) => {
                 const fill = i < segIdx ? 1 : i > segIdx ? 0 : Math.min(1, (time - s.t0) / s.d);
+                const g = liveGrades[i];
+                const inDrill = !drill || drill.step === null || drill.step === i;
                 return (
                   <button
                     key={i}
-                    className={i === segIdx ? 'active' : ''}
+                    className={`${i === segIdx ? 'active' : ''} ${g ? `g-${g}` : ''} ${inDrill ? '' : 'dim'}`}
                     style={{ flexGrow: s.d }}
                     onClick={() => seek(s.t0 + Math.min(s.d * 0.5, 0.18))}
                     disabled={practicing}
@@ -462,17 +527,17 @@ export function TrickPage() {
             <div className="dock-controls">
               <div className="seg-group" role="group" aria-label="Speed">
                 {[0.25, 0.5, 1].map((s) => (
-                  <button key={s} className={speed === s ? 'on' : ''} onClick={() => setSpeed(s)} disabled={phase === 'running'}>
+                  <button key={s} className={speed === s ? 'on' : ''} onClick={() => setSpeed(s)} disabled={phase === 'running' && practicing}>
                     {s}×
                   </button>
                 ))}
               </div>
               {practicing ? (
-                <button className="btn btn-sm" onClick={backToWatch} disabled={phase === 'running'}>
+                <button className="btn btn-sm" onClick={stopPractice}>
                   Stop
                 </button>
               ) : rc.connected ? (
-                <button className="btn btn-sm btn-primary" onClick={startPractice}>
+                <button className="btn btn-sm btn-primary" onClick={() => startDrill(null)}>
                   Practice
                 </button>
               ) : (
@@ -482,12 +547,19 @@ export function TrickPage() {
               )}
             </div>
           </div>
-          <div className="dock-sticks">
-            <StageSticks target={target} mode={settings.mode} />
-            <button className="mode-toggle" onClick={() => settings.setMode(settings.mode === 2 ? 1 : 2)} title="Switch stick mode">
-              M{settings.mode}
+          {!showSticks && (
+            <div className="dock-sticks">
+              <DockSticks target={target} mode={settings.mode} />
+              <button className="mode-toggle" onClick={() => settings.setMode(settings.mode === 2 ? 1 : 2)} title="Switch stick mode">
+                M{settings.mode}
+              </button>
+            </div>
+          )}
+          {showSticks && (
+            <button className="mode-toggle solo" onClick={() => settings.setMode(settings.mode === 2 ? 1 : 2)} title="Switch stick mode">
+              Mode {settings.mode}
             </button>
-          </div>
+          )}
         </div>
       </section>
 
@@ -527,15 +599,9 @@ export function TrickPage() {
             </div>
           </div>
         </div>
-        <details className="graph-details">
+        <details className="graph-details" open={!!traceView.length || undefined}>
           <summary>Stick input graph</summary>
-          <ChannelGraph
-            timeline={timeline}
-            time={time}
-            live={practicing ? liveTrace : undefined}
-            height={168}
-            onSeek={mode === 'watch' ? seek : undefined}
-          />
+          <ChannelGraph timeline={timeline} time={time} live={traceView.length ? traceView : undefined} height={168} onSeek={mode === 'watch' ? seek : undefined} />
         </details>
       </section>
     </div>

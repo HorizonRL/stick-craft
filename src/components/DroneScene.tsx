@@ -17,18 +17,15 @@ export interface Pose {
 
 export interface SceneFrame {
   ideal: Pose;
-  live: Pose | null;
 }
 
 interface Props {
   samples: Sample[];
   progress: number; // index into samples drawn as "flown"
-  livePath?: Vec3[];
   frame: MutableRefObject<SceneFrame>;
   camMode: CamMode;
   scene: Trick['scene'];
   gateAt?: number;
-  ghostIdeal?: boolean;
 }
 
 const DRONE_SCALE = 4;
@@ -290,13 +287,12 @@ function FlownTrail({ path, progress }: { path: THREE.Vector3[]; progress: numbe
   return <Line ref={ref} points={path} color="#ff7a1a" lineWidth={3} />;
 }
 
-export function DroneScene({ samples, progress, livePath, frame, camMode, scene, gateAt, ghostIdeal }: Props) {
+export function DroneScene({ samples, progress, frame, camMode, scene, gateAt }: Props) {
   const path = useMemo(() => samples.map((s) => new THREE.Vector3(...s.pos)), [samples]);
   const center = useMemo(() => {
     const b = new THREE.Box3().setFromPoints(path);
     return b.getCenter(new THREE.Vector3());
   }, [path]);
-  const livePts = useMemo(() => (livePath && livePath.length > 1 ? livePath.map((p) => new THREE.Vector3(...p)) : null), [livePath]);
 
   return (
     <Canvas camera={{ fov: 55, near: 0.1, far: 1000, position: [20, 12, 20] }} dpr={[1, 2]}>
@@ -308,13 +304,11 @@ export function DroneScene({ samples, progress, livePath, frame, camMode, scene,
       <Props3D scene={scene} samples={samples} gateAt={gateAt} />
       <Line points={path} color="#ff7a1a" lineWidth={1.5} transparent opacity={0.22} />
       <FlownTrail path={path} progress={progress} />
-      {livePts && <Line points={livePts} color="#c6f432" lineWidth={3} />}
-      <DroneModel poseOf={() => frame.current.ideal} ghost={ghostIdeal} color="#ff7a1a" />
-      <DroneModel poseOf={() => frame.current.live} color="#c6f432" />
+      <DroneModel poseOf={() => frame.current.ideal} color="#ff7a1a" />
       <CameraRig
         mode={camMode}
         center={center}
-        poseOf={() => (frame.current.live && ghostIdeal ? frame.current.live : frame.current.ideal)}
+        poseOf={() => frame.current.ideal}
       />
     </Canvas>
   );

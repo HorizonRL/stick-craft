@@ -19,7 +19,7 @@ npm run dev
 - **`scripts/test-pilot.ts`**: measures how far pilot-flown orbits and figure eights turn per step, for setting their durations.
 - **`scripts/tune-turn.ts`**: searches stick inputs for a level turn of a given speed, angle and width.
 - **`src/input/rc.ts`**: reads the radio through the browser Gamepad API, with a calibration wizard on the Controller page.
-- **Practice mode**: your live sticks fly the same model from the same starting point, against a ghost of the reference run, and you get a score per channel.
+- **Practice mode** (`src/practice/scoring.ts`, `StickTrainer`): a stick trainer, not a sim. Two big gimbals show the target and a trail of where it goes next; your radio is a ring that lights up when you are on target. Each step is graded Perfect / Good / Miss, the results show your timing (ms early or late, found by lining your trace up with the target), and any step can be drilled on its own.
 
 ## Adding a trick
 

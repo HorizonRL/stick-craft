@@ -19,8 +19,6 @@ interface Props {
   /** index of the current sample: path before it is drawn as flown */
   progress?: number;
   pose?: DronePose | null;
-  livePose?: DronePose | null;
-  livePath?: Vec3[];
   callout?: string;
   width?: number;
   height?: number;
@@ -93,8 +91,6 @@ export function Schematic({
   view,
   progress,
   pose,
-  livePose,
-  livePath,
   callout,
   width = 600,
   height = 420,
@@ -252,9 +248,7 @@ export function Schematic({
       ))}
       <path d={pathD(allPts)} className={`sx-path ${flownPts ? 'future' : ''}`} />
       {flownPts && flownPts.length > 1 && <path d={pathD(flownPts)} className="sx-path flown" />}
-      {livePath && livePath.length > 1 && <path d={pathD(livePath)} className="sx-path live" />}
-      {pose && drone(pose, livePose ? 'ghost' : 'ideal')}
-      {livePose && drone(livePose, 'live')}
+      {pose && drone(pose, 'ideal')}
       {calloutEl}
     </svg>
   );
