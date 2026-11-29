@@ -28,7 +28,8 @@ export interface RCState {
   calibrated: boolean;
 }
 
-const STORAGE_KEY = 'fpvuni.calibration.v1';
+const STORAGE_KEY = 'stickcraft.calibration.v1';
+const LEGACY_KEY = 'fpvuni.calibration.v1';
 
 const DEFAULT_CAL: Calibration = {
   roll: { axis: 0, min: -1, max: 1, invert: false },
@@ -39,7 +40,7 @@ const DEFAULT_CAL: Calibration = {
 
 function loadCal(): { cal: Calibration; calibrated: boolean } {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
     if (raw) return { cal: JSON.parse(raw), calibrated: true };
   } catch {
     /* storage unavailable */

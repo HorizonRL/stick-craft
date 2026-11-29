@@ -1,5 +1,5 @@
 /* =========================================================
-   FPV UNI — design tokens
+   STICKCRAFT — design tokens
    Deep teal-navy surfaces, one hot orange accent, teal lines.
    Display: Barlow Condensed (caps). Body: Inter. Data: JetBrains Mono.
    ========================================================= */
@@ -70,7 +70,7 @@ main { flex: 1; }
 }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); }
 .brand span { font: 800 22px/1 var(--display); letter-spacing: 0.04em; }
-.brand-uni { color: var(--accent); margin-left: 3px; }
+.brand-accent { color: var(--accent); }
 .topbar nav { display: flex; gap: 2px; }
 .topbar nav a {
   padding: 7px 14px; border-radius: 999px; color: var(--muted);

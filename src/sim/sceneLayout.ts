@@ -45,11 +45,12 @@ export function sceneLayout(scene: Trick['scene'], samples: Sample[], gateAt = 0
       const h = Math.max(1.6, g.pos[1]) + 1.2;
       return [{ kind: 'gate', x: g.pos[0], z: g.pos[2], width: 3.2, height: h }];
     }
-    case 'gap': {
-      // two thin pillars with a ~1 m slot between them, centred on the quad at gateAt
+    case 'gap':
+    case 'gap-wide': {
+      // two pillars centred on the quad at gateAt: a slot narrower than the quad (knife edge) or a normal one
       const g = at(gateAt);
       const pillar = 1.2;
-      const slot = 1;
+      const slot = scene === 'gap' ? 0.5 : 1.8;
       const h = Math.max(6, g.pos[1] + 3);
       return [-1, 1].map((side) => ({
         kind: 'tower' as const,

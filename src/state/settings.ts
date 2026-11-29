@@ -9,11 +9,12 @@ interface Settings {
   learned: string[];
 }
 
-const KEY = 'fpvuni.settings.v1';
+const KEY = 'stickcraft.settings.v1';
+const LEGACY_KEY = 'fpvuni.settings.v1';
 
 function load(): Settings {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
     if (raw) return { mode: 2, learned: [], ...JSON.parse(raw) };
   } catch {
     /* ignore */

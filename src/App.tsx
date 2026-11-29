@@ -17,18 +17,12 @@ function RCBadge() {
 
 function Logo() {
   return (
-    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden>
-      <g fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-        <path d="M9 9l14 14M23 9L9 23" />
-      </g>
-      {[
-        [9, 9],
-        [23, 9],
-        [9, 23],
-        [23, 23],
-      ].map(([x, y]) => (
-        <circle key={`${x}${y}`} cx={x} cy={y} r="4.6" fill="none" stroke="var(--accent)" strokeWidth="2" />
-      ))}
+    // two stick gimbals: left stick low (throttle), right stick pushed up-right
+    <svg viewBox="0 0 40 22" width="38" height="21" aria-hidden>
+      <circle cx="10" cy="11" r="8.5" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="30" cy="11" r="8.5" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="10" cy="15" r="3" fill="var(--accent)" />
+      <circle cx="33" cy="8" r="3" fill="var(--accent)" />
     </svg>
   );
 }
@@ -41,7 +35,7 @@ export function App() {
         <Link to="/" className="brand">
           <Logo />
           <span>
-            FPV<span className="brand-uni">UNI</span>
+            STICK<span className="brand-accent">CRAFT</span>
           </span>
         </Link>
         <nav>
@@ -65,7 +59,7 @@ export function App() {
         </ErrorBoundary>
       </main>
       <footer className="footer">
-        <span>FPV UNI</span>
+        <span>STICKCRAFT</span>
         <span className="muted">Learn the inputs here. Then go fly them in the sim.</span>
       </footer>
     </div>

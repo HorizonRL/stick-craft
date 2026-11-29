@@ -1,4 +1,4 @@
-# FPV Uni
+# Stickcraft
 
 A companion site for FPV pilots: every trick broken down into **stick inputs** and **what the quad does in response**. Plug in your radio and follow along live. It sits next to your simulator and doesn't replace it.
 

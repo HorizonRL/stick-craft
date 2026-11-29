@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
   }
 
   componentDidCatch(error: Error) {
-    console.error('[FPV Uni]', error);
+    console.error('[Stickcraft]', error);
   }
 
   reset = () => this.setState({ error: null });
