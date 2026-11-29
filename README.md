@@ -1,0 +1,24 @@
+# FPV Uni
+
+A companion site for FPV pilots: every trick broken down into **stick inputs** and **what the quad does in response**. Plug in your radio and follow along live. It sits next to your simulator and doesn't replace it.
+
+## Run
+
+```
+npm install
+npm run dev
+```
+
+## How it works
+
+- **`src/sim/flight.ts`**: a small acro-mode quad model. Sticks command rotation rates, and throttle pushes along the body's up axis. Every 3D replay is produced by running the trick's stick inputs through this model, so the inputs and the flight path always match.
+- **`src/data/tricks.ts`**: the trick library. Each trick is a list of timed stick segments with captions, plus difficulty (1–10), tags, tips, mistakes and prerequisites.
+- **`npm run verify-tricks`**: simulates every trick and flags any that crash or end inverted. Run it after editing or adding a trick.
+- **`scripts/plot-trick.ts`**: draws a trick's path as text (`node --experimental-strip-types scripts/plot-trick.ts power-loop side`).
+- **`scripts/tune-turn.ts`**: searches stick inputs for a level turn of a given speed, angle and width.
+- **`src/input/rc.ts`**: reads the radio through the browser Gamepad API, with a calibration wizard on the Controller page.
+- **Practice mode**: your live sticks fly the same model from the same starting point, against a ghost of the reference run, and you get a score per channel.
+
+## Adding a trick
+
+Add an entry to `TRICKS` in `src/data/tricks.ts`, run `npm run verify-tricks`, then adjust segment durations and stick values until the trick ends upright and airborne.
