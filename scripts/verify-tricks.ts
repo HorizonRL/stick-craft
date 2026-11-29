@@ -12,7 +12,7 @@ for (const trick of TRICKS) {
   const a = attitude(end.q);
   const minAlt = Math.min(...samples.map((s) => s.pos[1]));
   const maxAlt = Math.max(...samples.map((s) => s.pos[1]));
-  const crashed = minAlt <= 0.06;
+  const crashed = minAlt <= 0.06 && !trick.usesGround;
   const issues: string[] = [];
   if (crashed) issues.push('HIT GROUND');
   if (a.upsideDown) issues.push('ENDS INVERTED');

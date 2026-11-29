@@ -8,7 +8,8 @@ export type SceneProp =
   | { kind: 'building'; x: number; z: number; width: number; depth: number; height: number }
   | { kind: 'tree'; x: number; z: number; height: number };
 
-export function sceneLayout(scene: Trick['scene'], samples: Sample[], gateAt = 0.25): SceneProp[] {
+export function sceneLayout(scene: Trick['scene'], samples: Sample[], anchorAt?: number): SceneProp[] {
+  const gateAt = anchorAt ?? 0.25;
   if (!samples.length) return [];
   let top = samples[0];
   let minX = Infinity,
@@ -26,8 +27,14 @@ export function sceneLayout(scene: Trick['scene'], samples: Sample[], gateAt = 0
   const at = (t: number) => samples.find((s) => s.t >= t) ?? samples[samples.length - 1];
 
   switch (scene) {
-    case 'tower':
+    case 'tower': {
+      // pinned to a moment (the quad passes just over it), or under the highest point of the path
+      if (anchorAt !== undefined) {
+        const p = at(anchorAt);
+        return [{ kind: 'tower', x: p.pos[0], z: p.pos[2] - 1.5, size: 3, height: Math.max(1.5, p.pos[1] - 1.2) }];
+      }
       return [{ kind: 'tower', x: top.pos[0], z: top.pos[2], size: 2.5, height: Math.max(2, top.pos[1] * 0.55) }];
+    }
     case 'building':
       // roof edge just in front of the start point; building extends behind it
       return [{ kind: 'building', x: 0, z: 11, width: 18, depth: 22, height: start.pos[1] - 0.6 }];

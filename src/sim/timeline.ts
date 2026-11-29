@@ -16,6 +16,7 @@ export interface Segment {
    * Fly this step with a pilot controller instead of fixed sticks: hold `bank` degrees
    * (+ = right) in a level, coordinated turn at the height the pilot steps started at.
    * `bank: 0` levels out and holds straight flight. The corrections become the stick inputs.
+   * Works well up to about 55° of bank; steeper banks start losing height.
    */
   pilot?: { bank: number };
   /** short step title, shown big (e.g. "Pull back + throttle") */
