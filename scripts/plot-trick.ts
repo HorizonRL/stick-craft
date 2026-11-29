@@ -2,14 +2,12 @@
 // Usage: node --experimental-strip-types scripts/plot-trick.ts <id> [side|top]
 declare const process: { argv: string[] };
 import { TRICKS } from '../src/data/tricks.ts';
-import { buildTimeline } from '../src/sim/timeline.ts';
-import { simulate } from '../src/sim/flight.ts';
+import { fly } from '../src/sim/fly.ts';
 
 const [id, viewArg] = process.argv.slice(2);
 const trick = TRICKS.find((t) => t.id === id);
 if (!trick) throw new Error('unknown trick ' + id);
-const tl = buildTimeline(trick.segments);
-const s = simulate(trick.start, tl.duration, tl.sticksAt, 4);
+const s = fly(trick.start, trick.segments, 4).samples;
 const view = viewArg ?? 'top';
 const pts = s.map((p) => (view === 'side' ? [-p.pos[2], p.pos[1]] : [p.pos[0], -p.pos[2]]));
 const us = pts.map((p) => p[0]);

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ALL_TAGS, TIERS, TRICKS, tierOf, type Tag } from '../data/tricks.ts';
-import { buildTimeline } from '../sim/timeline.ts';
-import { simulate, type Sample } from '../sim/flight.ts';
+import { fly } from '../sim/fly.ts';
+import type { Sample } from '../sim/flight.ts';
 import { Schematic, autoView } from '../components/Schematic.tsx';
 import { Difficulty } from '../components/Difficulty.tsx';
 import { useSettings } from '../state/settings.ts';
@@ -10,8 +10,7 @@ import { useSettings } from '../state/settings.ts';
 const ORDERED = [...TRICKS].sort((a, b) => a.difficulty - b.difficulty);
 const PATHS = new Map<string, Sample[]>(
   ORDERED.map((t) => {
-    const tl = buildTimeline(t.segments);
-    return [t.id, simulate(t.start, tl.duration, tl.sticksAt, 8)];
+    return [t.id, fly(t.start, t.segments, 8).samples];
   }),
 );
 const pad2 = (n: number) => String(n).padStart(2, '0');

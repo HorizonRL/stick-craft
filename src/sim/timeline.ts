@@ -6,11 +6,18 @@ import type { Sticks } from './flight.ts';
  */
 export interface Segment {
   d: number;
-  thr: number;
+  /** throttle 0..1 (ignored on pilot segments, which work out their own) */
+  thr?: number;
   yaw?: number;
   pitch?: number;
   roll?: number;
   ramp?: number;
+  /**
+   * Fly this step with a pilot controller instead of fixed sticks: hold `bank` degrees
+   * (+ = right) in a level, coordinated turn at the height the pilot steps started at.
+   * `bank: 0` levels out and holds straight flight. The corrections become the stick inputs.
+   */
+  pilot?: { bank: number };
   /** short step title, shown big (e.g. "Pull back + throttle") */
   title?: string;
   /** one-line explanation shown under the title */
@@ -27,7 +34,7 @@ export interface Timeline {
 const DEFAULT_RAMP = 0.07;
 
 function toSticks(s: Segment): Sticks {
-  return { throttle: s.thr, yaw: s.yaw ?? 0, pitch: s.pitch ?? 0, roll: s.roll ?? 0 };
+  return { throttle: s.thr ?? 0, yaw: s.yaw ?? 0, pitch: s.pitch ?? 0, roll: s.roll ?? 0 };
 }
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;

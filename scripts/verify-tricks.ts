@@ -1,13 +1,12 @@
 // Runs every trick through the flight model and prints how it ends up.
 // Usage: npm run verify-tricks
 import { TRICKS } from '../src/data/tricks.ts';
-import { buildTimeline } from '../src/sim/timeline.ts';
-import { simulate, attitude, initialState } from '../src/sim/flight.ts';
+import { fly } from '../src/sim/fly.ts';
+import { attitude, initialState } from '../src/sim/flight.ts';
 
 let bad = 0;
 for (const trick of TRICKS) {
-  const tl = buildTimeline(trick.segments);
-  const samples = simulate(trick.start, tl.duration, tl.sticksAt);
+  const { timeline: tl, samples } = fly(trick.start, trick.segments);
   const end = samples[samples.length - 1];
   const a0 = attitude(initialState(trick.start).q);
   const a = attitude(end.q);

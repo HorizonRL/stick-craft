@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { TRICKS, tierOf, trickById } from '../data/tricks.ts';
-import { buildTimeline } from '../sim/timeline.ts';
+import { fly } from '../sim/fly.ts';
 import {
   SIM_HZ,
   initialState,
-  simulate,
   step,
   type DroneState,
   type Quat,
@@ -111,11 +110,9 @@ export function TrickPage() {
   const settings = useSettings();
   const rc = useRCConnected();
 
-  const timeline = useMemo(() => (trick ? buildTimeline(trick.segments) : null), [trick]);
-  const samples = useMemo(
-    () => (trick && timeline ? simulate(trick.start, timeline.duration, timeline.sticksAt, SAMPLE_EVERY) : []),
-    [trick, timeline],
-  );
+  const flight = useMemo(() => (trick ? fly(trick.start, trick.segments, SAMPLE_EVERY) : null), [trick]);
+  const timeline = flight?.timeline ?? null;
+  const samples = useMemo(() => flight?.samples ?? [], [flight]);
   const defaultDiagram = useMemo(() => trick?.diagram ?? autoView(samples), [trick, samples]);
 
   const [mode, setMode] = useState<Mode>('watch');
