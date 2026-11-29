@@ -6,7 +6,6 @@ import type { Sample } from '../sim/flight.ts';
 import { Schematic, autoView } from '../components/Schematic.tsx';
 import { Difficulty } from '../components/Difficulty.tsx';
 import { useSettings } from '../state/settings.ts';
-import { CATALOG, SOURCES, type CatalogEntry } from '../data/catalog.ts';
 
 const ORDERED = [...TRICKS].sort((a, b) => a.difficulty - b.difficulty);
 const PATHS = new Map<string, Sample[]>(
@@ -15,34 +14,6 @@ const PATHS = new Map<string, Sample[]>(
   }),
 );
 const pad2 = (n: number) => String(n).padStart(2, '0');
-const FAMILY_ORDER = [
-  'Open Air', 'Powerloops', 'Maverick Loops', 'Matty Flips', 'Split S', 'Pole Dancing', 'Jump Ropes', 'Rewinds',
-  'Gaps', 'Proximity', 'Wall Tricks', 'Contact', 'Miscellaneous', 'Race elements', 'Cinematic shots', 'Community',
-];
-const LEVEL_COLOR: Record<string, string> = {
-  Beginner: '#3ddc97', Novice: '#4cc9f0', Intermediate: '#f9c74f', Advanced: '#f8961e', Master: '#f94144',
-};
-
-function EncyclopediaEntry({ e }: { e: CatalogEntry }) {
-  const src = SOURCES[e.source];
-  return (
-    <details className="enc-entry" style={{ ['--lvl' as string]: e.level ? LEVEL_COLOR[e.level] : 'var(--line-2)' }}>
-      <summary>
-        <i className="enc-dot" />
-        <span className="enc-name">{e.name}</span>
-        {e.level && <span className="enc-level">{e.level}</span>}
-      </summary>
-      <div className="enc-body">
-        <p>{e.description ?? 'Only a name and a video title so far: no written definition in any source we found.'}</p>
-        {e.contact && <p className="muted small">Touches a surface, so it can’t be shown as a stick breakdown here.</p>}
-        <a href={src.url} target="_blank" rel="noreferrer" className="enc-src">
-          Source: {src.name} ↗
-        </a>
-      </div>
-    </details>
-  );
-}
-
 export function Library() {
   const [tags, setTags] = useState<Tag[]>([]);
   const [query, setQuery] = useState('');
@@ -61,13 +32,6 @@ export function Library() {
           t.summary.toLowerCase().includes(q),
       );
   }, [tags, query, hideLearned, learned]);
-
-  const encyclopedia = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return CATALOG.filter((e) => tags.every((tag) => e.tags.includes(tag))).filter(
-      (e) => !q || e.name.toLowerCase().includes(q) || e.description?.toLowerCase().includes(q) || e.family.toLowerCase().includes(q),
-    );
-  }, [tags, query]);
 
   const toggle = (tag: Tag) => setTags((cur) => (cur.includes(tag) ? cur.filter((x) => x !== tag) : [...cur, tag]));
   const pct = Math.round((learned.length / TRICKS.length) * 100);
@@ -152,37 +116,7 @@ export function Library() {
           </section>
         );
       })}
-      {!filtered.length && !encyclopedia.length && <p className="muted empty">No tricks match those filters.</p>}
-
-      {encyclopedia.length > 0 && (
-        <section className="encyclopedia">
-          <div className="tier-head">
-            <h2>Still undefined</h2>
-            <span className="tier-range">{encyclopedia.length} names with no definition yet</span>
-            <span className="tier-line" />
-          </div>
-          <p className="muted enc-intro">
-            These names appear in the community trick index only as video titles, with no written definition anywhere we
-            could find. We won’t guess at their stick inputs. Know how one is flown? It gets a full breakdown.
-          </p>
-          <div className="enc-families">
-            {FAMILY_ORDER.map((fam) => {
-              const list = encyclopedia.filter((e) => e.family === fam);
-              if (!list.length) return null;
-              return (
-                <div key={fam} className="enc-family">
-                  <h3>
-                    {fam} <span>{list.length}</span>
-                  </h3>
-                  {list.map((e) => (
-                    <EncyclopediaEntry key={e.name} e={e} />
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      {!filtered.length && <p className="muted empty">No tricks match those filters.</p>}
     </div>
   );
 }
