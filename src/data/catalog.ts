@@ -55,21 +55,9 @@ export const CATALOG: CatalogEntry[] = [
   pw('Power Split', 'Powerloops', 'Intermediate'),
   pw('Power Flip', 'Powerloops', 'Intermediate'),
   pw('Reversed Power Flip', 'Powerloops', 'Intermediate'),
-  pw(
-    'Power Swap',
-    'Powerloops',
-    'Intermediate',
-    'Half a power loop, a 180° roll while looking at the sky, then the second half of a Matty flip back under the object. Also called a "Failrani".',
-  ),
   pw('Power Switch', 'Powerloops', 'Advanced'),
   pw('Loop to Matty', 'Powerloops', 'Advanced'),
   pw('Inverted 360 Powerloop', 'Powerloops', 'Master'),
-  pw(
-    'Barani',
-    'Powerloops',
-    'Master',
-    'Half a power loop so the horizon sits in the top half of the view, a precise 180° inverted yaw spin, then a Matty flip back under the object.',
-  ),
   pw('Beginner Switch', 'Powerloops', 'Beginner'),
   pw('Immelloop', 'Powerloops', 'Intermediate'),
   pw('Immelmatt', 'Powerloops', 'Advanced'),
@@ -134,12 +122,6 @@ export const CATALOG: CatalogEntry[] = [
   pw('Double Dutch', 'Jump Ropes', 'Intermediate'),
 
   // ---------- Prowhooper: rewinds ----------
-  pw(
-    'Stall Rewind',
-    'Rewinds',
-    'Beginner',
-    'Climb toward a tall object, cut throttle to stall just before it, then descend and retrace your path with throttle.',
-  ),
   pw('Stall Flip Rewind', 'Rewinds', 'Novice'),
   pw('Stall 360 Rewind', 'Rewinds', 'Novice'),
   pw(
@@ -172,13 +154,6 @@ export const CATALOG: CatalogEntry[] = [
   pw('Power Switch Tap', 'Wall Tricks', 'Advanced', undefined, { contact: true, tags: ['freestyle', 'proximity'] }),
 
   // ---------- Prowhooper: gaps ----------
-  pw(
-    'Reverse Knife Edge',
-    'Gaps',
-    'Intermediate',
-    'Toward a gap 2–4× the quad’s size, a simultaneous 90° roll and 180° pitch so you go through backwards on your side, then roll level.',
-    { tags: ['freestyle', 'proximity'] },
-  ),
   pw('Ninja Star', 'Gaps', 'Advanced', undefined, { tags: ['freestyle', 'proximity'] }),
 
   // ---------- Prowhooper: miscellaneous ----------

@@ -35,6 +35,9 @@ export function sceneLayout(scene: Trick['scene'], samples: Sample[], anchorAt?:
       }
       return [{ kind: 'tower', x: top.pos[0], z: top.pos[2], size: 2.5, height: Math.max(2, top.pos[1] * 0.55) }];
     }
+    case 'pillar':
+      // a tall pillar just beyond the highest point: the quad climbs at it and stalls short of it
+      return [{ kind: 'tower', x: top.pos[0], z: top.pos[2] - 2.6, size: 2.5, height: top.pos[1] + 4 }];
     case 'building':
       // roof edge just in front of the start point; building extends behind it
       return [{ kind: 'building', x: 0, z: 11, width: 18, depth: 22, height: start.pos[1] - 0.6 }];

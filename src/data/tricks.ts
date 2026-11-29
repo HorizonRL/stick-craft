@@ -20,7 +20,7 @@ export interface Trick {
   mistakes: string[];
   prerequisites: string[];
   /** which props to place in the scene */
-  scene?: 'open' | 'gate' | 'gap' | 'gap-wide' | 'tower' | 'tree' | 'building';
+  scene?: 'open' | 'gate' | 'gap' | 'gap-wide' | 'tower' | 'pillar' | 'tree' | 'building';
   /** where the trick's definition comes from (shown on the trick page) */
   source?: SourceId;
   /** the trick starts or ends on the ground on purpose (takeoffs, landings), so touching down is not a crash */
@@ -1297,6 +1297,106 @@ export const TRICKS: Trick[] = [
     tips: ['Start and stop the yaw gradually.', 'Expo on yaw helps a lot near center stick.'],
     mistakes: ['Jerky yaw starts and stops'],
     prerequisites: ['hover-turn'],
+  },
+  {
+    id: 'barani',
+    name: 'Barani',
+    source: 'prowhooper',
+    difficulty: 9,
+    tags: ['freestyle'],
+    summary: 'Half a power loop over the bar, a 180° yaw while upside down, then a Matty back under it.',
+    description:
+      'Fly under the bar and pull up into half a power loop so you are upside down over the top. Spin a precise 180° on yaw while inverted, then push forward with full throttle: a Matty flip carries you back down and under the bar, finishing reversed.',
+    start: { altitude: 2.5, speed: 10 },
+    scene: 'gate',
+    gateAt: 0.55,
+    diagram: 'side',
+    segments: [
+      { d: 0.6, thr: 0.27, title: 'Under the bar', label: 'Through the gate with speed' },
+      { d: 0.65, thr: 1, pitch: -0.6, title: 'Half loop', label: 'Pull back with full throttle, up and over' },
+      { d: 0.27, thr: 0.2, yaw: 1, ramp: 0.04, title: 'Inverted yaw', label: 'FULL yaw 180° while upside down' },
+      { d: 0.45, thr: 1, pitch: 0.9, title: 'Matty back', label: 'Push FORWARD with full throttle, back down and under' },
+      { d: 0.7, thr: 0.4, title: 'Out', label: 'Level out, flying away reversed' },
+    ],
+    tips: ['Learn the Matty flip and the inverted yaw spin separately first.', 'The yaw must be exactly 180° or the Matty goes off line.'],
+    mistakes: ['Yawing while still climbing, before you are inverted', 'Not enough throttle in the Matty half'],
+    prerequisites: ['matty-flip', 'inverted-yaw-spin', 'power-loop'],
+  },
+  {
+    id: 'power-swap',
+    name: 'Power Swap',
+    aka: ['Failrani'],
+    source: 'prowhooper',
+    difficulty: 6,
+    tags: ['freestyle'],
+    summary: 'Half a power loop, a 180° roll at the top looking at the sky, then round and back under the bar.',
+    description:
+      'Under the bar, pull up into half a power loop. At the top, throw a 180° roll so the camera faces the sky, then keep pulling back with throttle. After the roll, that pull sends you round the other way, Matty-style, back down and under the bar. Prowhooper also calls it a Failrani: a Barani with a roll instead of the yaw.',
+    start: { altitude: 2.5, speed: 10 },
+    scene: 'gate',
+    gateAt: 0.55,
+    diagram: 'side',
+    segments: [
+      { d: 0.6, thr: 0.27, title: 'Under the bar', label: 'Through the gate with speed' },
+      { d: 0.55, thr: 1, pitch: -0.6, title: 'Half loop', label: 'Pull back with full throttle, up and over' },
+      { d: 0.27, thr: 0.2, roll: 1, ramp: 0.04, title: 'Roll 180°', label: 'FULL roll at the top: camera to the sky' },
+      { d: 0.65, thr: 0.7, pitch: -0.8, title: 'Pull round', label: 'Keep pulling back with throttle, back under the bar' },
+      { d: 0.7, thr: 0.4, title: 'Out', label: 'Level out, flying away reversed' },
+    ],
+    tips: ['Roll right at the peak, when the quad is slowest.', 'Keep pulling after the roll; it feels backwards the first few times.'],
+    mistakes: ['Rolling late, on the way down', 'Easing off the pull after the roll'],
+    prerequisites: ['power-loop', 'matty-flip'],
+  },
+  {
+    id: 'stall-rewind',
+    name: 'Stall Rewind',
+    source: 'prowhooper',
+    difficulty: 3,
+    tags: ['freestyle', 'proximity'],
+    summary: 'Climb at a tall object, stall short of it, and slide back down the same path backwards.',
+    description:
+      'Fly at a tall object and climb steeply toward it. Cut the throttle so the quad stalls just short of it, then tip back and use a little less than hover throttle: it slides back down and away, retracing the climb like a rewind. Level out at the bottom.',
+    start: { altitude: 2, speed: 8 },
+    scene: 'pillar',
+    diagram: 'side',
+    segments: [
+      { d: 0.4, thr: 0.26, title: 'Approach', label: 'Fly at the object' },
+      { d: 0.2, thr: 0.9, pitch: -0.3, title: 'Pull up', label: 'Nose up with a punch' },
+      { d: 0.4, thr: 0.8, title: 'Climb', label: 'Climb toward the object' },
+      { d: 0.3, thr: 0.05, title: 'Stall', label: 'Cut throttle: stop just short of it' },
+      { d: 0.25, thr: 0.2, pitch: -0.7, title: 'Tip back', label: 'Pitch back to point the thrust away' },
+      { d: 2, thr: 0.14, title: 'Rewind', label: 'Under hover throttle: slide back down the same path' },
+      { d: 0.25, thr: 0.5, pitch: 0.7, title: 'Level out', label: 'Pitch forward to level, throttle up' },
+      { d: 0.6, thr: 0.27, title: 'Hold', label: 'Back where you started' },
+    ],
+    tips: ['Pick something tall: you need height for the rewind to read.', 'Throttle decides the rewind speed; the tilt decides how far back.'],
+    mistakes: ['Stalling too late and touching the object', 'Too much throttle so you hang instead of rewinding'],
+    prerequisites: ['stall', 'hard-stop'],
+  },
+  {
+    id: 'reverse-knife-edge',
+    name: 'Reverse Knife Edge',
+    source: 'prowhooper',
+    difficulty: 7,
+    tags: ['proximity', 'freestyle'],
+    summary: 'A pitch, roll and yaw snap together so you go through the gap backwards and on your side.',
+    description:
+      'Approaching a narrow gap, snap pitch, roll and yaw together so the quad spins round to face backwards while ending up on its side. It carries through the gap backwards in knife edge, then rolls level on the far side.',
+    start: { altitude: 4, speed: 10 },
+    scene: 'gap',
+    gateAt: 0.75,
+    diagram: 'top',
+    segments: [
+      { d: 0.4, thr: 0.27, title: 'Approach', label: 'Line up with the gap' },
+      { d: 0.22, thr: 0.15, pitch: 0.9, roll: 0.4, yaw: 0.9, ramp: 0.04, title: 'Snap round', label: 'Pitch, roll and yaw together: face back, on your side' },
+      { d: 0.25, thr: 0.15, title: 'Through backwards', label: 'Sticks centered through the gap' },
+      { d: 0.134, thr: 0.3, roll: 1, ramp: 0.03, title: 'Roll level', label: 'FULL roll right to upright' },
+      { d: 0.5, thr: 0.6, title: 'Catch it', label: 'Throttle on, facing back the way you came' },
+      { d: 0.5, thr: 0.3, title: 'Out', label: 'Away' },
+    ],
+    tips: ['Master the plain knife edge first.', 'The snap has to finish before the gap, not in it.'],
+    mistakes: ['Snapping late and clipping the gap', 'Ending at an angle instead of square on your side'],
+    prerequisites: ['knife-edge', 'juicy-flick'],
   },
 ];
 
