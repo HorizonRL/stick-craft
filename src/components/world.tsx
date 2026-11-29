@@ -258,7 +258,7 @@ export const FPV_RENDER_FOV = 112;
 /**
  * Renders the scene through a wide FPV lens: an equidistant fisheye fitted so the corners land exactly on
  * the rendered frame (about 125° wide and 150° diagonal at 16:9, like a real FPV camera), with edge
- * colour fringing, vignette and a little sensor grain. Mounting this takes over rendering (priority 1);
+ * colour fringing and vignette. Mounting this takes over rendering (priority 1);
  * unmounting hands it back to react-three-fiber.
  */
 export function FisheyePass() {
@@ -273,7 +273,6 @@ export function FisheyePass() {
       uAspect: { value: 1 },
       uA: { value: 0.6 },
       uTv: { value: 1 },
-      uTime: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       uniforms,
@@ -284,7 +283,7 @@ export function FisheyePass() {
         void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D tScene;
-        uniform float uAspect, uA, uTv, uTime;
+        uniform float uAspect, uA, uTv;
         varying vec2 vUv;
         vec2 src(vec2 p) {
           float r = max(length(p), 1e-5);
@@ -300,8 +299,6 @@ export function FisheyePass() {
           c.g = texture2D(tScene, src(p)).g;
           c.b = texture2D(tScene, src(p * (1.0 - 2.0 * ca))).b;
           c *= mix(1.0, 0.28, smoothstep(0.5, 1.02, rn));
-          float n = fract(sin(dot(vUv * 913.7 + uTime, vec2(12.9898, 78.233))) * 43758.5453);
-          c *= 1.0 + (n - 0.5) * 0.07;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -327,7 +324,7 @@ export function FisheyePass() {
     [target, quad],
   );
 
-  useFrame(({ scene, camera, clock }) => {
+  useFrame(({ scene, camera }) => {
     const scale = Math.min(2.5, gl.getPixelRatio() * 1.6);
     const max = Math.min(gl.capabilities.maxTextureSize, 4096);
     const w = Math.max(1, Math.min(max, Math.round(size.width * scale)));
@@ -339,7 +336,6 @@ export function FisheyePass() {
     uniforms.uAspect.value = aspect;
     uniforms.uTv.value = tv;
     uniforms.uA.value = Math.atan(rc * tv) / rc;
-    uniforms.uTime.value = clock.elapsedTime % 100;
     gl.setRenderTarget(target);
     gl.render(scene, camera);
     gl.setRenderTarget(null);

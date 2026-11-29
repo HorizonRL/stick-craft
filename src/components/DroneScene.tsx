@@ -130,8 +130,6 @@ function CameraRig({ mode, poseOf, center }: { mode: CamMode; poseOf: () => Pose
       look: new THREE.Vector3(),
       q: new THREE.Quaternion(),
       tilt: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), FPV_UPTILT),
-      shake: new THREE.Euler(),
-      jitter: new THREE.Quaternion(),
       first: true,
     }),
     [],
@@ -146,14 +144,7 @@ function CameraRig({ mode, poseOf, center }: { mode: CamMode; poseOf: () => Pose
     }
     if (mode === 'fpv') {
       cam.position.set(p.pos[0], p.pos[1], p.pos[2]);
-      // a little high-frequency frame buzz that grows with throttle, like a real camera on soft mounts
-      const t = performance.now() / 1000;
-      const a = 0.0012 + p.throttle * 0.004;
-      tmp.shake.set(Math.sin(t * 71) * a + Math.sin(t * 113) * a * 0.5, Math.sin(t * 89) * a * 0.6, Math.sin(t * 97) * a * 0.8);
-      tmp.q
-        .set(p.q[0], p.q[1], p.q[2], p.q[3])
-        .multiply(tmp.tilt)
-        .multiply(tmp.jitter.setFromEuler(tmp.shake));
+      tmp.q.set(p.q[0], p.q[1], p.q[2], p.q[3]).multiply(tmp.tilt);
       cam.quaternion.copy(tmp.q);
       if (cam.fov !== FPV_RENDER_FOV || cam.near !== 0.05) {
         cam.fov = FPV_RENDER_FOV;
