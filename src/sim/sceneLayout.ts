@@ -6,9 +6,48 @@ export type SceneProp =
   | { kind: 'gate'; x: number; z: number; width: number; height: number }
   | { kind: 'tower'; x: number; z: number; size: number; height: number }
   | { kind: 'building'; x: number; z: number; width: number; depth: number; height: number }
-  | { kind: 'tree'; x: number; z: number; height: number };
+  | { kind: 'tree'; x: number; z: number; height: number }
+  /** axis-aligned block: walls, ceilings, perch tops. y0 = bottom */
+  | { kind: 'box'; x: number; y0: number; z: number; sx: number; sy: number; sz: number };
 
-export function sceneLayout(scene: Trick['scene'], samples: Sample[], anchorAt?: number): SceneProp[] {
+/**
+ * For tricks that go over an object and later back under it (or the other way round): find the vertical
+ * plane the path crosses at the most different heights, and put a gate bar halfway between those passes.
+ */
+export function findLoopBar(samples: Sample[]): { x: number; z: number; bar: number; sep: number; low: number } | null {
+  let zmin = Infinity;
+  let zmax = -Infinity;
+  for (const s of samples) {
+    zmin = Math.min(zmin, s.pos[2]);
+    zmax = Math.max(zmax, s.pos[2]);
+  }
+  let best: { x: number; z: number; bar: number; sep: number; low: number } | null = null;
+  for (let c = zmin + 0.3; c <= zmax - 0.3; c += 0.25) {
+    const xs: { x: number; y: number }[] = [];
+    for (let i = 1; i < samples.length; i++) {
+      const a = samples[i - 1].pos;
+      const b = samples[i].pos;
+      if ((a[2] - c) * (b[2] - c) <= 0 && a[2] !== b[2]) {
+        const k = (c - a[2]) / (b[2] - a[2]);
+        xs.push({ x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k });
+      }
+    }
+    if (xs.length < 2) continue;
+    const lo = xs.reduce((m, p) => (p.y < m.y ? p : m));
+    const hi = xs.reduce((m, p) => (p.y > m.y ? p : m));
+    if (lo.y < 1) continue;
+    // the bar must sit between the passes: no pass may be within 0.5 m of it
+    const bar = (lo.y + hi.y) / 2;
+    if (xs.some((p) => Math.abs(p.y - bar) < 0.5)) continue;
+    const sep = hi.y - lo.y;
+    if (!best || sep > best.sep) best = { x: lo.x, z: c, bar, sep, low: lo.y };
+  }
+  return best;
+}
+
+export function sceneLayout(scene: Trick['scene'], samples: Sample[], anchor?: number | [number, number]): SceneProp[] {
+  const anchorAt = Array.isArray(anchor) ? anchor[0] : anchor;
+  const anchor2 = Array.isArray(anchor) ? anchor[1] : undefined;
   const gateAt = anchorAt ?? 0.25;
   if (!samples.length) return [];
   let top = samples[0];
@@ -50,6 +89,40 @@ export function sceneLayout(scene: Trick['scene'], samples: Sample[], anchorAt?:
       const cz = mid.reduce((a, s) => a + s.pos[2], 0) / mid.length;
       return [{ kind: 'tree', x: cx, z: cz, height: 7.5 }];
     }
+    case 'gates-at': {
+      // two race gates: the quad passes through each at its moment
+      return [anchorAt ?? 0.25, anchor2 ?? samples[samples.length - 1].t * 0.8].map((t) => {
+        const g = at(t);
+        return { kind: 'gate' as const, x: g.pos[0], z: g.pos[2], width: 3.2, height: Math.max(1.6, g.pos[1]) + 1.2 };
+      });
+    }
+    case 'hurdle-gate': {
+      // a low hurdle the quad hops over, then a gate it drops under
+      const h = at(anchorAt ?? 0.4);
+      const g = at(anchor2 ?? samples[samples.length - 1].t * 0.7);
+      return [
+        { kind: 'gate', x: h.pos[0], z: h.pos[2], width: 3.2, height: Math.max(0.6, h.pos[1] - 1) },
+        { kind: 'gate', x: g.pos[0], z: g.pos[2], width: 3.2, height: Math.max(1.6, g.pos[1]) + 1.2 },
+      ];
+    }
+    case 'loop-bar': {
+      const b = findLoopBar(samples);
+      if (b && b.sep >= 1.6) return [{ kind: 'gate', x: b.x, z: b.z, width: 3.2, height: b.bar }];
+      const g = at(gateAt);
+      return [{ kind: 'gate', x: g.pos[0], z: g.pos[2], width: 3.2, height: Math.max(1.6, g.pos[1]) + 1.2 }];
+    }
+    case 'pole': {
+      // a thin pole just to the quad's right at gateAt
+      const p = at(gateAt);
+      return [{ kind: 'tower', x: p.pos[0] + 1.6, z: p.pos[2], size: 0.4, height: top.pos[1] + 3 }];
+    }
+    case 'pole-center': {
+      // a thin pole in the middle of an orbit
+      const mid = samples.slice(Math.floor(samples.length * 0.2), Math.ceil(samples.length * 0.8));
+      const cx = mid.reduce((a, s) => a + s.pos[0], 0) / mid.length;
+      const cz = mid.reduce((a, s) => a + s.pos[2], 0) / mid.length;
+      return [{ kind: 'tower', x: cx, z: cz, size: 0.4, height: top.pos[1] + 3 }];
+    }
     case 'gate': {
       const g = at(gateAt);
       const h = Math.max(1.6, g.pos[1]) + 1.2;
@@ -69,6 +142,26 @@ export function sceneLayout(scene: Trick['scene'], samples: Sample[], anchorAt?:
         size: pillar,
         height: h,
       }));
+    }
+    case 'wall-side': {
+      // a long wall running alongside the path, its face ~0.5 m to the quad's right at gateAt
+      const p = at(gateAt);
+      return [{ kind: 'box', x: p.pos[0] + 0.5 + 0.2, y0: 0, z: p.pos[2], sx: 0.4, sy: Math.max(8, p.pos[1] + 4), sz: 30 }];
+    }
+    case 'wall-ahead': {
+      // a wall across the path, its face just in front of the quad at gateAt (the touch point)
+      const p = at(gateAt);
+      return [{ kind: 'box', x: p.pos[0], y0: 0, z: p.pos[2] - 0.3 - 0.2, sx: 16, sy: Math.max(8, p.pos[1] + 4), sz: 0.4 }];
+    }
+    case 'ceiling': {
+      // a ceiling slab just above the quad at gateAt
+      const p = at(gateAt);
+      return [{ kind: 'box', x: p.pos[0], y0: p.pos[1] + 0.3, z: p.pos[2], sx: 14, sy: 0.4, sz: 14 }];
+    }
+    case 'perch': {
+      // a tall narrow block whose top the quad settles onto at gateAt
+      const p = at(gateAt);
+      return [{ kind: 'box', x: p.pos[0], y0: 0, z: p.pos[2], sx: 1.4, sy: Math.max(0.5, p.pos[1] - 0.1), sz: 1.4 }];
     }
     default:
       return [];

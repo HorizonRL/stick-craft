@@ -33,7 +33,7 @@ function EncyclopediaEntry({ e }: { e: CatalogEntry }) {
         {e.level && <span className="enc-level">{e.level}</span>}
       </summary>
       <div className="enc-body">
-        <p>{e.description ?? 'Name only so far: no agreed definition in our sources yet.'}</p>
+        <p>{e.description ?? 'Only a name and a video title so far: no written definition in any source we found.'}</p>
         {e.contact && <p className="muted small">Touches a surface, so it can’t be shown as a stick breakdown here.</p>}
         <a href={src.url} target="_blank" rel="noreferrer" className="enc-src">
           Source: {src.name} ↗
@@ -157,13 +157,13 @@ export function Library() {
       {encyclopedia.length > 0 && (
         <section className="encyclopedia">
           <div className="tier-head">
-            <h2>Encyclopedia</h2>
-            <span className="tier-range">{encyclopedia.length} more tricks · breakdown coming</span>
+            <h2>Still undefined</h2>
+            <span className="tier-range">{encyclopedia.length} names with no definition yet</span>
             <span className="tier-line" />
           </div>
           <p className="muted enc-intro">
-            Every other named trick we gathered from the community. Definitions are from the linked sources; we only add a
-            stick breakdown once the inputs are clear.
+            These names appear in the community trick index only as video titles, with no written definition anywhere we
+            could find. We won’t guess at their stick inputs. Know how one is flown? It gets a full breakdown.
           </p>
           <div className="enc-families">
             {FAMILY_ORDER.map((fam) => {

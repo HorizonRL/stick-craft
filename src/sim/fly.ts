@@ -32,18 +32,25 @@ export function stickForRate(rate: number): number {
 interface PilotRef {
   alt: number;
   speed: number;
+  t0: number;
 }
+
+type PilotCmd = NonNullable<Segment['pilot']>;
 
 /**
  * What a pilot's thumbs do to hold a level, coordinated banked turn:
  * feed-forward body rates for the turn, plus small corrections for bank, nose angle, sideslip and height.
  */
-function pilotSticks(s: DroneState, bankDeg: number, ref: PilotRef): Sticks {
+function pilotSticks(s: DroneState, cmd: PilotCmd, ref: PilotRef, t: number): Sticks {
+  const bankDeg = cmd.bank;
   const a = attitude(s.q);
   const vh = Math.hypot(s.vel[0], s.vel[2]);
   const bank = bankDeg * DEG;
   // turning about world vertical at ω (right bank -> heading increases -> negative rotation about +Y)
-  const omega = (G * Math.tan(bank)) / Math.max(vh, 3);
+  const omega =
+    cmd.rate !== undefined
+      ? Math.sign(bankDeg || 1) * cmd.rate * DEG
+      : (G * Math.tan(Math.max(-1.4, Math.min(1.4, bank)))) / Math.max(vh, 3);
   const qInv: typeof s.q = [-s.q[0], -s.q[1], -s.q[2], s.q[3]];
   const upInBody = qRotate(qInv, [0, 1, 0]);
   // body angular velocity (rad/s) for the turn, then convert to stick "rate" convention (deg/s):
@@ -53,7 +60,13 @@ function pilotSticks(s: DroneState, bankDeg: number, ref: PilotRef): Sticks {
   let rollRate = (omega * upInBody[2]) / DEG;
 
   // bank hold
-  rollRate += 5 * (bankDeg - a.roll);
+  // bank from the up and right axes, valid all the way round (attitude().roll folds past 90°)
+  const right = qRotate(s.q, [1, 0, 0]);
+  const bankNow = Math.atan2(-right[1], a.up[1]) / DEG;
+  let bankErr = bankDeg - bankNow;
+  if (bankErr > 180) bankErr -= 360;
+  if (bankErr < -180) bankErr += 360;
+  rollRate += 5 * bankErr;
   // nose angle: hold the cruise tilt for the reference speed (nose-down positive stick)
   const noseTarget = -cruiseFor(ref.speed).tiltDeg;
   pitchRate += 4 * (a.pitch - noseTarget);
@@ -68,9 +81,11 @@ function pilotSticks(s: DroneState, bankDeg: number, ref: PilotRef): Sticks {
 
   // height hold: thrust so that the vertical component carries the weight, plus a PD correction
   const up = a.up;
-  const wantUp = G + 2.2 * (ref.alt - s.pos[1]) - 2.8 * s.vel[1];
+  const climb = cmd.climb ?? 0;
+  const wantAlt = ref.alt + climb * (t - ref.t0);
+  const wantUp = G + 2.2 * (wantAlt - s.pos[1]) - 2.8 * (s.vel[1] - climb);
   const thrust = wantUp / Math.max(0.35, up[1]);
-  const throttle = Math.max(0.05, Math.min(1, thrust / (G * THRUST_TO_WEIGHT)));
+  const throttle = cmd.throttle ?? Math.max(0.05, Math.min(1, thrust / (G * THRUST_TO_WEIGHT)));
 
   return {
     throttle,
@@ -107,8 +122,8 @@ export function fly(start: StartCondition, segs: Segment[], every = 4): Flight {
     const seg = base.segments[base.segmentAt(Math.min(t, base.duration - 1e-6))];
     let sticks: Sticks;
     if (seg.pilot) {
-      if (!ref) ref = { alt: s.pos[1], speed: Math.max(4, Math.hypot(s.vel[0], s.vel[2])) };
-      const want = pilotSticks(s, seg.pilot.bank, ref);
+      if (!ref) ref = { alt: s.pos[1], speed: Math.max(4, Math.hypot(s.vel[0], s.vel[2])), t0: t };
+      const want = pilotSticks(s, seg.pilot, ref, t);
       const k = 1 - Math.exp(-dt / STICK_TAU);
       sticks = {
         throttle: prev.throttle + (want.throttle - prev.throttle) * k,

@@ -13,7 +13,9 @@ npm run dev
 
 - **`src/sim/flight.ts`**: a small acro-mode quad model. Sticks command rotation rates, and throttle pushes along the body's up axis. Every 3D replay is produced by running the trick's stick inputs through this model, so the inputs and the flight path always match.
 - **`src/sim/fly.ts`**: flies a trick. Most steps play back fixed stick positions; a step marked `pilot: { bank }` is flown by a small pilot controller that holds a level, coordinated turn (or straight flight at `bank: 0`) with constant corrections, and those corrections are recorded as the stick inputs you see.
-- **`src/data/catalog.ts`**: the encyclopedia: every other named trick gathered from community sources (Prowhooper, Rotor Riot, iFlight championship tiers, a community trick index, GetFPV race elements, Drone U shots), with the source's definition where there is one. Nothing there has invented stick inputs; a trick moves to `tricks.ts` once its inputs are clear.
+- **`src/data/specs/`** + **`build.ts`**: most tricks are written as specs: the definition built from standard pieces (rotations, holds, pilot steps) with a few tunable knobs. **`scripts/autotune.ts`** searches the knobs until each trick passes every check (no ground hit, ends upright and level, never through an obstacle, really goes over and under where the definition says so) and saves the winners in `tuned.ts`.
+- **`src/sim/checks.ts`**: the checks shared by the tuner and `npm run verify-tricks`.
+- **`src/data/catalog.ts`**: the names still without a definition anywhere (video titles only); they get a breakdown once someone describes them.
 - **`src/data/tricks.ts`**: the trick library. Each trick is a list of timed stick segments with captions, plus difficulty (1–10), tags, tips, mistakes and prerequisites.
 - **`npm run verify-tricks`**: simulates every trick and flags any that crash or end inverted. Run it after editing or adding a trick.
 - **`scripts/plot-trick.ts`**: draws a trick's path as text (`node --experimental-strip-types scripts/plot-trick.ts power-loop side`).

@@ -25,7 +25,7 @@ interface Props {
   frame: MutableRefObject<SceneFrame>;
   camMode: CamMode;
   scene: Trick['scene'];
-  gateAt?: number;
+  gateAt?: number | [number, number];
 }
 
 const DRONE_SCALE = 4;
@@ -168,7 +168,7 @@ function CameraRig({ mode, poseOf, center }: { mode: CamMode; poseOf: () => Pose
   return mode === 'orbit' ? <OrbitControls target={center} makeDefault /> : null;
 }
 
-function Props3D({ scene, samples, gateAt }: { scene: Trick['scene']; samples: Sample[]; gateAt?: number }) {
+function Props3D({ scene, samples, gateAt }: { scene: Trick['scene']; samples: Sample[]; gateAt?: number | [number, number] }) {
   const props = useMemo(() => sceneLayout(scene, samples, gateAt), [scene, samples, gateAt]);
   const wall = <meshStandardMaterial color="#1d3a44" roughness={0.9} />;
   return (
@@ -209,6 +209,13 @@ function Props3D({ scene, samples, gateAt }: { scene: Trick['scene']; samples: S
                   <meshStandardMaterial color="#1f5b52" />
                 </mesh>
               </group>
+            );
+          case 'box':
+            return (
+              <mesh key={i} position={[p.x, p.y0 + p.sy / 2, p.z]}>
+                <boxGeometry args={[p.sx, p.sy, p.sz]} />
+                {wall}
+              </mesh>
             );
           case 'gate':
             return (

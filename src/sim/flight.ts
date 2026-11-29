@@ -144,9 +144,10 @@ export function step(s: DroneState, sticks: Sticks, dt: number, rates: Rates = R
   let pos = v3.add(s.pos, v3.scale(vel, dt));
   let outVel = vel;
   if (pos[1] < 0.05) {
-    // ground contact: stop there (crash or landing)
+    // ground contact: the quad sits on the ground and slides with friction (about 0.7 g)
     pos = [pos[0], 0.05, pos[2]];
-    outVel = [vel[0] * 0.5, Math.max(0, vel[1]), vel[2] * 0.5];
+    const k = Math.max(0, 1 - 7 * dt);
+    outVel = [vel[0] * k, Math.max(0, vel[1]), vel[2] * k];
   }
   return { pos, vel: outVel, q };
 }

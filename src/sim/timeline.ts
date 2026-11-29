@@ -18,7 +18,15 @@ export interface Segment {
    * `bank: 0` levels out and holds straight flight. The corrections become the stick inputs.
    * Works well up to about 55° of bank; steeper banks start losing height.
    */
-  pilot?: { bank: number };
+  pilot?: {
+    bank: number;
+    /** climb (+) or descend (-) at this rate in m/s instead of holding height */
+    climb?: number;
+    /** hold this throttle instead of holding height (steep or inverted orbits that descend) */
+    throttle?: number;
+    /** turn at this many deg/s instead of the level-turn rate for the bank */
+    rate?: number;
+  };
   /** short step title, shown big (e.g. "Pull back + throttle") */
   title?: string;
   /** one-line explanation shown under the title */

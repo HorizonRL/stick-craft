@@ -14,7 +14,7 @@ export interface DronePose {
 interface Props {
   samples: Sample[];
   scene: Trick['scene'];
-  gateAt?: number;
+  gateAt?: number | [number, number];
   view: SchematicView;
   /** index of the current sample: path before it is drawn as flown */
   progress?: number;
@@ -61,6 +61,10 @@ function propBounds(p: SceneProp, view: SchematicView): UV[] {
       return view === 'side'
         ? [[-p.z + p.depth / 2 - 6, 0], [-p.z + p.depth / 2, p.height]]
         : [[-p.z + p.depth / 2 - 4, -p.x - 4], [-p.z + p.depth / 2, -p.x + 4]];
+    case 'box':
+      return view === 'side'
+        ? [[-p.z - p.sz / 2, p.y0], [-p.z + p.sz / 2, p.y0 + p.sy]]
+        : [[-p.z - p.sz / 2, -p.x - p.sx / 2], [-p.z + p.sz / 2, -p.x + p.sx / 2]];
     case 'tree':
       return view === 'side' ? [[-p.z - 2.2, 0], [-p.z + 2.2, p.height]] : [[-p.z - 2.2, -p.x - 2.2], [-p.z + 2.2, -p.x + 2.2]];
   }
@@ -304,6 +308,10 @@ function PropShape({
       return view === 'side'
         ? rect(-p.z - p.size / 2, 0, -p.z + p.size / 2, p.height)
         : rect(-p.z - p.size / 2, -p.x - p.size / 2, -p.z + p.size / 2, -p.x + p.size / 2);
+    case 'box':
+      return view === 'side'
+        ? rect(-p.z - p.sz / 2, p.y0, -p.z + p.sz / 2, p.y0 + p.sy)
+        : rect(-p.z - p.sz / 2, -p.x - p.sx / 2, -p.z + p.sz / 2, -p.x + p.sx / 2);
     case 'building': {
       if (view === 'top') return rect(-p.z - p.depth / 2, -p.x - p.width / 2, -p.z + p.depth / 2, -p.x + p.width / 2);
       const face = -p.z + p.depth / 2;

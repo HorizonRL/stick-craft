@@ -1,6 +1,8 @@
 import type { Segment } from '../sim/timeline.ts';
 import type { StartCondition } from '../sim/flight.ts';
 import type { SourceId } from './catalog.ts';
+import { ALL_SPECS } from './specs/index.ts';
+import { specToTrick, type Goal } from './build.ts';
 
 export type Tag = 'freestyle' | 'cinematic' | 'race' | 'fundamentals' | 'proximity' | 'flow';
 
@@ -20,15 +22,17 @@ export interface Trick {
   mistakes: string[];
   prerequisites: string[];
   /** which props to place in the scene */
-  scene?: 'open' | 'gate' | 'gap' | 'gap-wide' | 'tower' | 'pillar' | 'tree' | 'building';
+  scene?: 'open' | 'gate' | 'gap' | 'gap-wide' | 'tower' | 'pillar' | 'tree' | 'building' | 'wall-side' | 'wall-ahead' | 'ceiling' | 'perch' | 'loop-bar' | 'pole' | 'pole-center' | 'gates-at' | 'hurdle-gate';
   /** where the trick's definition comes from (shown on the trick page) */
   source?: SourceId;
+  /** the trick touches a wall, ceiling or object on purpose (shown as reaching the surface; the sim has no collisions) */
+  contact?: boolean;
   /** the trick starts or ends on the ground on purpose (takeoffs, landings), so touching down is not a crash */
   usesGround?: boolean;
   /** which 2D diagram to open on (default: picked from the path shape) */
   diagram?: 'side' | 'top';
   /** for gate, gap and tower scenes: seconds into the trick when the quad passes the obstacle */
-  gateAt?: number;
+  gateAt?: number | [number, number];
 }
 
 export const TIERS = [
@@ -49,7 +53,7 @@ export const ALL_TAGS: Tag[] = ['fundamentals', 'freestyle', 'cinematic', 'race'
 const C12 = 0.29;
 const C15 = 0.33;
 
-export const TRICKS: Trick[] = [
+const BASE_TRICKS: Trick[] = [
   {
     id: 'punch-out',
     name: 'Punch Out',
@@ -197,7 +201,7 @@ export const TRICKS: Trick[] = [
   {
     id: 'front-flip',
     name: 'Front Flip',
-    aka: ['Flip'],
+    aka: ['Flip', '360 Flip', 'Flip 360'],
     difficulty: 3,
     tags: ['freestyle'],
     summary: 'Pop up, cut throttle, full forward pitch for 360°, catch.',
@@ -244,6 +248,7 @@ export const TRICKS: Trick[] = [
   {
     id: 'power-loop',
     name: 'Power Loop',
+    aka: ['Power loop through a gap'],
     difficulty: 4,
     tags: ['freestyle', 'cinematic'],
     summary: 'Through the gate, up and over in a full vertical loop, and back through.',
@@ -1028,9 +1033,9 @@ export const TRICKS: Trick[] = [
     scene: 'building',
     diagram: 'side',
     segments: [
-      { d: 0.6, thr: 0.26, title: 'Creep out', label: 'Over the edge' },
-      { d: 0.25, thr: 0.12, pitch: -0.8, title: 'Nose up', label: 'Pitch back to vertical' },
-      { d: 1.6, thr: 0.12, title: 'Fall', label: 'Tail first, camera on the sky' },
+      { d: 1.1, thr: 0.26, title: 'Creep out', label: 'Well clear of the edge' },
+      { d: 0.25, thr: 0.05, pitch: -0.8, title: 'Nose up', label: 'Pitch back to vertical' },
+      { d: 1.6, thr: 0.04, title: 'Fall', label: 'Throttle almost off: tail first, camera on the sky' },
       { d: 0.3, thr: 1, pitch: 0.8, title: 'Flip forward', label: 'Pitch forward to level, FULL throttle' },
       { d: 0.9, thr: 0.85, title: 'Pull out', label: 'Ride the throttle out of the fall' },
       { d: 0.8, thr: 0.33, title: 'Away', label: 'Fly away' },
@@ -1399,5 +1404,11 @@ export const TRICKS: Trick[] = [
     prerequisites: ['knife-edge', 'juicy-flick'],
   },
 ];
+
+/** All tricks: hand-authored ones plus spec-built ones (see build.ts and specs/). */
+export const TRICKS: Trick[] = [...BASE_TRICKS, ...ALL_SPECS.map((s) => specToTrick(s))];
+
+/** Extra goals for spec-built tricks, checked by the verifier. */
+export const SPEC_GOALS: Record<string, Goal | undefined> = Object.fromEntries(ALL_SPECS.map((s) => [s.id, s.goal]));
 
 export const trickById = (id: string) => TRICKS.find((t) => t.id === id);
