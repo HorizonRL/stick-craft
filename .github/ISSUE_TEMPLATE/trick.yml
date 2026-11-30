@@ -1,0 +1,22 @@
+name: Trick request or correction
+description: Suggest a new trick, or report that a trick's inputs or description are wrong
+labels: [trick]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Trick name
+    validations:
+      required: true
+  - type: textarea
+    id: definition
+    attributes:
+      label: Definition or correction
+      description: How the trick is flown (stick inputs, step by step), or what is wrong with ours.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: A link to a written definition or a video of the trick.

@@ -1,0 +1,25 @@
+name: Bug report
+description: Something in Stickcraft doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page or trick
+      placeholder: e.g. https://horizonrl.github.io/stick-craft/#/trick/power-loop
+  - type: input
+    id: setup
+    attributes:
+      label: Browser, OS and radio
+      placeholder: e.g. Chrome 131, Windows 11, DJI FPV Remote Controller 3
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or console errors

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://horizonrl.github.io/stick-craft/docs/
+    about: Guides, FAQ and the full trick reference

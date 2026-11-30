@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://horizonrl.github.io/stick-craft/docs/sitemap.xml
